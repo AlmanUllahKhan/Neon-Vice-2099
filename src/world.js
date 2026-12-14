@@ -2456,15 +2456,15 @@ export function buildCityWorld(scene, renderer, opts = {}) {
 
   // --- GLB TRAFFIC MIXTURE (Excludes x=54/z=54 so traffic never enters Grand HQ!) ---
   const trafficSpecs = [
-    { name: 'Plasma Phantom', carType: 'car4', url: '/models/car4.glb', rotY: Math.PI, size: 6.5 },
-    { name: 'Quantum Viper',  carType: 'car5', url: '/models/car5.glb', rotY: 0,       size: 6.5 },
-    { name: 'Nova Hyperion',  carType: 'car6', url: '/models/car6.glb', rotY: Math.PI, size: 6.8 },
-    { name: 'Neon Wraith',    carType: 'car4', url: '/models/car4.glb', rotY: Math.PI, size: 6.5 },
-    { name: 'Cyber Solstice', carType: 'car5', url: '/models/car5.glb', rotY: 0,       size: 6.5 },
-    { name: 'Ion Spectre',    carType: 'car6', url: '/models/car6.glb', rotY: Math.PI, size: 6.8 }
+    { name: 'Plasma Phantom', carType: 'car4', url: './models/car4.glb', rotY: Math.PI, size: 6.5 },
+    { name: 'Quantum Viper',  carType: 'car5', url: './models/car5.glb', rotY: 0,       size: 6.5 },
+    { name: 'Nova Hyperion',  carType: 'car6', url: './models/car6.glb', rotY: Math.PI, size: 6.8 },
+    { name: 'Neon Wraith',    carType: 'car4', url: './models/car4.glb', rotY: Math.PI, size: 6.5 },
+    { name: 'Cyber Solstice', carType: 'car5', url: './models/car5.glb', rotY: 0,       size: 6.5 },
+    { name: 'Ion Spectre',    carType: 'car6', url: './models/car6.glb', rotY: Math.PI, size: 6.8 }
   ];
   const avenueCoords = [-324, -270, -216, -108, -54, 0, 108, 216, 270, 324];
-  const trafficSlotsByUrl = { '/models/car4.glb': [], '/models/car5.glb': [], '/models/car6.glb': [] };
+  const trafficSlotsByUrl = { './models/car4.glb': [], './models/car5.glb': [], './models/car6.glb': [] };
   const trafficCount = isMobile ? 12 : 18;
 
   for (let i = 0; i < trafficCount; i++) {
@@ -2498,9 +2498,9 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   }
 
   [
-    { url: '/models/car4.glb', size: 6.5 },
-    { url: '/models/car5.glb', size: 6.5 },
-    { url: '/models/car6.glb', size: 6.8 }
+    { url: './models/car4.glb', size: 6.5 },
+    { url: './models/car5.glb', size: 6.5 },
+    { url: './models/car6.glb', size: 6.8 }
   ].forEach(({ url, size }) => {
     worldGltfLoader.load(url, (gltf) => {
       const base = gltf.scene;

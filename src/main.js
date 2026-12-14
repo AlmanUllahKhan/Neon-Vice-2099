@@ -57,13 +57,13 @@ function spawnCarByType(type, x, z, yaw = Math.PI, extra = {}) {
   if (type === 'lambo') {
     veh = new CyberCar(scene, {
       x, z, yaw, bodyColor: 0xffd000, accentColor: 0x00e5ff, name: 'Lamborghini Aventador SVJ',
-      modelUrl: '/models/lambo.glb', modelRotationY: 0, modelYOffset: 0, modelSize: 6.4,
-      maxSpeed: 73, boostSpeed: 92, soundProfile: 'v12', boostAudioUrl: '/audio/terzo.mp3', ...extra
+      modelUrl: './models/lambo.glb', modelRotationY: 0, modelYOffset: 0, modelSize: 6.4,
+      maxSpeed: 73, boostSpeed: 92, soundProfile: 'v12', boostAudioUrl: './audio/terzo.mp3', ...extra
     });
   } else if (type === 'hyper') {
     veh = new CyberCar(scene, {
       x, z, yaw, bodyColor: 0x0ea5e9, accentColor: 0x38bdf8, name: 'Cyber Hypercar',
-      modelUrl: '/models/car3.glb', modelRotationY: 0, modelYOffset: -0.06, modelSize: 6.7,
+      modelUrl: './models/car3.glb', modelRotationY: 0, modelYOffset: -0.06, modelSize: 6.7,
       wheelSpinAxis: 'x', wheelSpinSign: -1, wheelSteerAxis: 'y', wheelSteerSign: 1,
       maxSpeed: 125, boostSpeed: 125, accelPower: 68, boostPower: 110,
       soundProfile: 'electric', boostAudioUrl: null, ...extra
@@ -71,21 +71,21 @@ function spawnCarByType(type, x, z, yaw = Math.PI, extra = {}) {
   } else if (type === 'car4') {
     veh = new CyberCar(scene, {
       x, z, yaw, bodyColor: 0x06b6d4, accentColor: 0x00f0ff, name: 'Plasma Phantom GT',
-      modelUrl: '/models/car4.glb', modelRotationY: Math.PI, modelYOffset: 0, modelSize: 6.5,
+      modelUrl: './models/car4.glb', modelRotationY: Math.PI, modelYOffset: 0, modelSize: 6.5,
       maxSpeed: 105, boostSpeed: 132, accelPower: 60, boostPower: 98,
       soundProfile: 'plasma', boostAudioUrl: null, ...extra
     });
   } else if (type === 'car5') {
     veh = new CyberCar(scene, {
       x, z, yaw, bodyColor: 0xa855f7, accentColor: 0xe879f9, name: 'Quantum Hover RS',
-      modelUrl: '/models/car5.glb', modelRotationY: 0, modelYOffset: 0, modelSize: 6.5,
+      modelUrl: './models/car5.glb', modelRotationY: 0, modelYOffset: 0, modelSize: 6.5,
       maxSpeed: 118, boostSpeed: 148, accelPower: 66, boostPower: 112,
       soundProfile: 'quantum', boostAudioUrl: null, ...extra
     });
   } else if (type === 'car6') {
     veh = new CyberCar(scene, {
       x, z, yaw, bodyColor: 0xf43f5e, accentColor: 0xfacc15, name: 'Nova Hyperion X',
-      modelUrl: '/models/car6.glb', modelRotationY: Math.PI, modelYOffset: 0, modelSize: 6.8,
+      modelUrl: './models/car6.glb', modelRotationY: Math.PI, modelYOffset: 0, modelSize: 6.8,
       maxSpeed: 135, boostSpeed: 165, accelPower: 74, boostPower: 125,
       soundProfile: 'hyperion', boostAudioUrl: null, animateWheels: false, ...extra
     });
@@ -94,7 +94,7 @@ function spawnCarByType(type, x, z, yaw = Math.PI, extra = {}) {
   } else {
     veh = new CyberCar(scene, {
       x, z, yaw, bodyColor: 0xe11d48, accentColor: 0xffbe0b, name: 'Supercar #2',
-      modelUrl: '/models/car2.glb', modelRotationY: 0, modelYOffset: 0, modelSize: 6.4,
+      modelUrl: './models/car2.glb', modelRotationY: 0, modelYOffset: 0, modelSize: 6.4,
       maxSpeed: 82, boostSpeed: 102, soundProfile: 'v10', boostAudioUrl: null, ...extra
     });
   }

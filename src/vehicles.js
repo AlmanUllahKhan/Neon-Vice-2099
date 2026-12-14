@@ -472,7 +472,7 @@ export class Aircraft {
 
   _loadHeliGLB() {
     loadCachedGLB(
-      '/models/helicopter.glb',
+      './models/helicopter.glb',
       (model) => {
         model.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(model);
@@ -798,7 +798,7 @@ export class Tank {
 
   _loadTankGLB() {
     loadCachedGLB(
-      '/models/tank.glb',
+      './models/tank.glb',
       (model) => {
         model.updateMatrixWorld(true);
         const box = new THREE.Box3().setFromObject(model);
