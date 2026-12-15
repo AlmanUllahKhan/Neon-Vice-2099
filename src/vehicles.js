@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { resolveBuildingCollision } from './world.js';
 
 const gltfLoader = new GLTFLoader();
@@ -9,7 +10,6 @@ const dracoLoader = new DRACOLoader();
 dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
 gltfLoader.setDRACOLoader(dracoLoader);
 
-// Shared GLB template cache using SkeletonUtils.clone + immediate matrix update
 const glbCache = new Map();
 function loadCachedGLB(url, onLoad, onError) {
   if (!glbCache.has(url)) {
@@ -38,6 +38,100 @@ function loadCachedGLB(url, onLoad, onError) {
     .catch((err) => {
       if (onError) onError(err);
     });
+}
+
+// Merges static sub-meshes by material (including multi-material meshes) to slash draw calls while keeping 100% HD detail
+function mergeStaticPlaneMeshes(root) {
+  try {
+    root.updateMatrixWorld(true);
+    const invRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
+    const buckets = new Map();
+    let sourceMeshCount = 0;
+
+    root.traverse((child) => {
+      if (!child.isMesh || !child.visible || child.isSkinnedMesh) return;
+      if (!child.geometry || !child.material) return;
+      if (child.morphTargetInfluences && child.morphTargetInfluences.length > 0) return;
+
+      const srcGeo = child.geometry;
+      if (!srcGeo.attributes.position) return;
+      sourceMeshCount++;
+
+      const relMat = new THREE.Matrix4().multiplyMatrices(invRoot, child.matrixWorld);
+      const hasUv = !!srcGeo.attributes.uv;
+
+      if (!Array.isArray(child.material)) {
+        const mat = child.material;
+        const key = getMaterialKey(mat, hasUv);
+        if (!buckets.has(key)) buckets.set(key, { mat, geos: [] });
+
+        const g = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
+        g.applyMatrix4(relMat);
+        if (!g.attributes.normal) g.computeVertexNormals();
+        for (const attrName of Object.keys(g.attributes)) {
+          if (attrName !== 'position' && attrName !== 'normal' && !(hasUv && attrName === 'uv')) {
+            g.deleteAttribute(attrName);
+          }
+        }
+        buckets.get(key).geos.push(g);
+      } else if (srcGeo.groups && srcGeo.groups.length > 0) {
+        const nonIndexed = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
+        nonIndexed.applyMatrix4(relMat);
+        if (!nonIndexed.attributes.normal) nonIndexed.computeVertexNormals();
+        for (const attrName of Object.keys(nonIndexed.attributes)) {
+          if (attrName !== 'position' && attrName !== 'normal' && !(hasUv && attrName === 'uv')) {
+            nonIndexed.deleteAttribute(attrName);
+          }
+        }
+        const posArr = nonIndexed.attributes.position.array;
+        const normArr = nonIndexed.attributes.normal.array;
+        const uvArr = hasUv ? nonIndexed.attributes.uv.array : null;
+
+        for (const grp of srcGeo.groups) {
+          const mat = child.material[grp.materialIndex];
+          if (!mat) continue;
+          const key = `${mat.uuid}_${hasUv ? 'uv' : 'nouv'}`;
+          if (!buckets.has(key)) buckets.set(key, { mat, geos: [] });
+
+          const start = grp.start;
+          const count = Math.min(grp.count, (posArr.length / 3) - start);
+          if (count <= 0) continue;
+
+          const sub = new THREE.BufferGeometry();
+          sub.setAttribute('position', new THREE.BufferAttribute(posArr.slice(start * 3, (start + count) * 3), 3));
+          sub.setAttribute('normal', new THREE.BufferAttribute(normArr.slice(start * 3, (start + count) * 3), 3));
+          if (uvArr) {
+            sub.setAttribute('uv', new THREE.BufferAttribute(uvArr.slice(start * 2, (start + count) * 2), 2));
+          }
+          buckets.get(key).geos.push(sub);
+        }
+        nonIndexed.dispose();
+      }
+    });
+
+    if (sourceMeshCount <= 8) {
+      for (const b of buckets.values()) b.geos.forEach((g) => g.dispose());
+      return null;
+    }
+
+    const mergedGroup = new THREE.Group();
+    for (const { mat, geos } of buckets.values()) {
+      if (geos.length === 0) continue;
+      const mergedGeo = BufferGeometryUtils.mergeGeometries(geos, false);
+      geos.forEach((g) => g.dispose());
+      if (!mergedGeo) continue;
+      mergedGeo.computeBoundingSphere();
+      const mesh = new THREE.Mesh(mergedGeo, mat);
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = true;
+      mergedGroup.add(mesh);
+    }
+
+    return mergedGroup.children.length > 0 ? mergedGroup : null;
+  } catch (_) {
+    return null;
+  }
 }
 
 export class CyberCar {
@@ -77,7 +171,6 @@ export class CyberCar {
     this.yaw = yaw;
     this.speed = 0;
     this.steerAngle = 0;
-    this.driftAngle = 0;
     this.nitro = 100;
     this.isBoosting = false;
     this.driftIntensity = 0;
@@ -117,6 +210,13 @@ export class CyberCar {
   }
 
   _loadGLBModel(url, rotationY, yOffset, bodyColor, accentColor) {
+    const bannedWheelNames = [
+      'bumper', 'body', 'chassis', 'frame', 'hood', 'bonnet', 'trunk',
+      'spoiler', 'wing', 'diffuser', 'splitter', 'skirt', 'fender',
+      'door', 'roof', 'glass', 'window', 'light', 'lamp', 'grill',
+      'exhaust', 'seat', 'interior', 'mirror', 'plate', 'badge', 'logo', 'caliper'
+    ];
+
     loadCachedGLB(
       url,
       (model) => {
@@ -130,11 +230,13 @@ export class CyberCar {
         model.traverse((child) => {
           if (child.name) {
             const objName = child.name.toLowerCase();
+            const isBanned = bannedWheelNames.some((b) => objName.includes(b));
             if (
-              objName.includes('wheel') || objName.includes('tire') ||
-              objName.includes('tyre') || objName.includes('rim') ||
-              objName.includes('roda') || objName.includes('pneu') ||
-              objName.includes('llanta')
+              !isBanned &&
+              (objName.includes('wheel') || objName.includes('tire') ||
+               objName.includes('tyre') || objName.includes('rim') ||
+               objName.includes('roda') || objName.includes('pneu') ||
+               objName.includes('llanta'))
             ) {
               namedWheelCandidates.push(child);
             }
@@ -196,41 +298,55 @@ export class CyberCar {
           }
         });
 
+        pivot.updateMatrixWorld(true);
+        const localCarBox = new THREE.Box3().setFromObject(pivot);
+        const localCarCenter = localCarBox.getCenter(new THREE.Vector3());
+        const localCarSize = localCarBox.getSize(new THREE.Vector3());
+
+        const isTrueRoundWheel = (node) => {
+          const nl = (node.name || '').toLowerCase();
+          if (bannedWheelNames.some((b) => nl.includes(b))) return false;
+          const b = new THREE.Box3().setFromObject(node);
+          if (b.isEmpty()) return false;
+          const s = b.getSize(new THREE.Vector3());
+          const c = b.getCenter(new THREE.Vector3());
+
+          const onOuterSide = Math.abs(c.x - localCarCenter.x) > localCarSize.x * 0.28;
+          const nearBottom = c.y < localCarBox.min.y + localCarSize.y * 0.52;
+          const maxYZ = Math.max(s.y, s.z);
+          const circularSide = maxYZ > 0.32 && maxYZ < 1.35 && Math.abs(s.y - s.z) < maxYZ * 0.25;
+          const narrowWidth = s.x > 0.08 && s.x < maxYZ * 0.85;
+          return onOuterSide && nearBottom && circularSide && narrowWidth;
+        };
+
+        let uniqueWheels = [];
+        if (this.animateWheels) {
+          uniqueWheels = namedWheelCandidates.filter((node) => {
+            if (!node.visible) return false;
+            let p = node.parent;
+            while (p) {
+              if (namedWheelCandidates.includes(p)) return false;
+              p = p.parent;
+            }
+            return isTrueRoundWheel(node);
+          });
+
+          if (uniqueWheels.length < 4) {
+            const strictCornerMeshes = [];
+            model.traverse((child) => {
+              if (!child.isMesh || !child.visible) return;
+              if (isTrueRoundWheel(child)) strictCornerMeshes.push(child);
+            });
+            if (strictCornerMeshes.length >= 4 && strictCornerMeshes.length <= 16) {
+              uniqueWheels = strictCornerMeshes;
+            }
+          }
+        }
+
         this.root.add(pivot);
         this.root.updateMatrixWorld(true);
 
-        if (!this.animateWheels) return;
-
-        let uniqueWheels = namedWheelCandidates.filter((node) => {
-          if (!node.visible) return false;
-          let p = node.parent;
-          while (p) {
-            if (namedWheelCandidates.includes(p)) return false;
-            p = p.parent;
-          }
-          return true;
-        });
-
-        const rootBox = new THREE.Box3().setFromObject(pivot);
-        const rootCenter = rootBox.getCenter(new THREE.Vector3());
-        const rootSize = rootBox.getSize(new THREE.Vector3());
-
-        if (uniqueWheels.length < 4) {
-          const cornerMeshes = [];
-          model.traverse((child) => {
-            if (!child.isMesh || !child.visible) return;
-            const b = new THREE.Box3().setFromObject(child);
-            const s = b.getSize(new THREE.Vector3());
-            const c = b.getCenter(new THREE.Vector3());
-            const nearBottom = c.y < rootBox.min.y + rootSize.y * 0.55;
-            const nearSide = Math.abs(c.x - rootCenter.x) > rootSize.x * 0.2;
-            const wheelSized = s.y > 0.15 && s.y < rootSize.y * 0.9 && s.z < rootSize.z * 0.45;
-            if (nearBottom && nearSide && wheelSized) cornerMeshes.push(child);
-          });
-          if (cornerMeshes.length >= 4) uniqueWheels = cornerMeshes;
-        }
-
-        const rootCenterLocal = this.root.worldToLocal(rootCenter.clone());
+        if (!this.animateWheels || uniqueWheels.length === 0) return;
 
         uniqueWheels.forEach((node) => {
           const b = new THREE.Box3().setFromObject(node);
@@ -242,7 +358,7 @@ export class CyberCar {
           this.glbSpinWheels.push(spinPivot);
 
           const nl = (node.name || '').toLowerCase();
-          const isFront = nl.includes('front') || nl.includes('fl') || nl.includes('fr') || localInRoot.z > rootCenterLocal.z + 0.15;
+          const isFront = nl.includes('front') || nl.includes('fl') || nl.includes('fr') || localInRoot.z > localCarCenter.z + 0.35;
           if (isFront) {
             const steerPivot = this._wrapInRootPivot(spinPivot);
             if (steerPivot) this.glbSteerWheels.push(steerPivot);
@@ -311,15 +427,15 @@ export class CyberCar {
     this.needsGroundSnap = false;
     let accel = 0;
     let steerInput = 0;
-    let handbrake = false;
+    let forceBrake = false;
 
     if (isControlled) {
       if (keys['KeyW'] || keys['ArrowUp']) accel += 1;
       if (keys['KeyS'] || keys['ArrowDown']) accel -= 1;
       if (keys['KeyA'] || keys['ArrowLeft']) steerInput += 1;
       if (keys['KeyD'] || keys['ArrowRight']) steerInput -= 1;
-      handbrake = !!keys['Space'];
-      this.isBoosting = !!(keys['ShiftLeft'] || keys['ShiftRight']) && accel > 0;
+      forceBrake = !!keys['Space'];
+      this.isBoosting = !forceBrake && !!(keys['ShiftLeft'] || keys['ShiftRight']) && accel > 0;
       this.nitro = 100;
     } else {
       this.isBoosting = false;
@@ -329,7 +445,12 @@ export class CyberCar {
     const targetMaxSpeed = this.isBoosting ? this.boostSpeed : this.maxSpeed;
     const power = this.isBoosting ? this.boostPower : this.accelPower;
 
-    if (accel > 0) {
+    if (forceBrake) {
+      const brakeDecel = 145 * dt;
+      if (Math.abs(this.speed) <= brakeDecel) this.speed = 0;
+      else this.speed -= Math.sign(this.speed) * brakeDecel;
+      this.speed *= Math.pow(0.04, dt);
+    } else if (accel > 0) {
       this.speed = this.speed < targetMaxSpeed
         ? Math.min(targetMaxSpeed, this.speed + accel * power * dt)
         : THREE.MathUtils.lerp(this.speed, targetMaxSpeed, dt * 3);
@@ -338,22 +459,18 @@ export class CyberCar {
     } else {
       this.speed *= Math.pow(0.35, dt);
     }
-    if (handbrake) this.speed *= Math.pow(0.35, dt);
 
     const targetSteer = steerInput * 0.5;
     this.steerAngle += (targetSteer - this.steerAngle) * Math.min(1, dt * 10);
 
     const speedFactor = Math.min(1, Math.abs(this.speed) / 10);
     const dirSign = this.speed >= 0 ? 1 : -1;
-    this.yaw += this.steerAngle * (handbrake ? 2.9 : 2.0) * speedFactor * dirSign * dt;
+    this.yaw += this.steerAngle * 2.0 * speedFactor * dirSign * dt;
 
-    const targetDrift = handbrake && Math.abs(this.speed) > 10 ? -steerInput * 0.34 : 0;
-    this.driftAngle += (targetDrift - this.driftAngle) * Math.min(1, dt * 7);
-    this.driftIntensity = Math.abs(this.driftAngle) * (Math.abs(this.speed) / 22);
+    this.driftIntensity = 0;
 
-    const moveYaw = this.yaw - this.driftAngle * 0.45;
-    this.root.position.x += Math.sin(moveYaw) * this.speed * dt;
-    this.root.position.z += Math.cos(moveYaw) * this.speed * dt;
+    this.root.position.x += Math.sin(this.yaw) * this.speed * dt;
+    this.root.position.z += Math.cos(this.yaw) * this.speed * dt;
 
     this.root.position.x = THREE.MathUtils.clamp(this.root.position.x, -world.cityHalf, world.cityHalf);
     this.root.position.z = THREE.MathUtils.clamp(this.root.position.z, -world.cityHalf, world.cityHalf);
@@ -405,7 +522,7 @@ export class CyberCar {
       }
     }
 
-    this.root.rotation.y = this.yaw + this.driftAngle;
+    this.root.rotation.y = this.yaw;
     this.root.rotation.z = THREE.MathUtils.lerp(this.root.rotation.z, -this.steerAngle * speedFactor * 0.05, dt * 8);
 
     this.wheels.forEach((w) => { w.rotation.x += this.speed * dt * 1.4; });
@@ -423,7 +540,7 @@ export class CyberCar {
       if (this.isBoosting) f.scale.set(1, 1, 0.85 + Math.random() * 0.55);
     });
 
-    if (this.brakeMat) this.brakeMat.color.setHex(accel < 0 || handbrake ? 0xff3b5c : 0xb91c1c);
+    if (this.brakeMat) this.brakeMat.color.setHex(accel < 0 || forceBrake ? 0xff3b5c : 0xb91c1c);
   }
 
   getSpeedKMH() {
@@ -432,12 +549,23 @@ export class CyberCar {
 }
 
 export class Aircraft {
-  constructor(scene, { x, z, yaw = 0, type = 'plane' }) {
+  constructor(scene, {
+    x, z, yaw = 0, type = 'plane',
+    name = null, modelUrl = null, modelSize = 28.0, modelRotationY = 0,
+    exhaustSpread = null, exhaustHeightRatio = 0.34,
+    soundProfile = null, boostProfile = null,
+    useBasicModel = false, bodyColor = 0xe11d48, accentColor = 0xfacc15,
+    maxSpeed = null, boostSpeed = null
+  }) {
     this.type = type;
     this.isAircraft = true;
-    this.name = type === 'heli' ? 'Neon Vice Chopper' : 'Neon Vice Jet';
-    this.soundProfile = type === 'heli' ? 'heli' : 'jet';
+    this.name = name || (type === 'heli' ? 'Neon Vice Chopper' : 'Neon Vice Jet');
+    this.soundProfile = soundProfile || (type === 'heli' ? 'heli' : 'jet');
+    this.boostProfile = boostProfile || (type === 'heli' ? 'heli_boost' : 'jet_boost');
     this.boostAudioUrl = null;
+    this.modelSize = modelSize;
+    this.exhaustSpread = exhaustSpread;
+    this.exhaustHeightRatio = exhaustHeightRatio;
 
     this.root = new THREE.Group();
     this.root.position.set(x, 0.09, z);
@@ -452,8 +580,9 @@ export class Aircraft {
     this.roll = 0;
     this.speed = 0;
     this.vy = 0;
-    this.maxSpeed = type === 'heli' ? 68 : 145;
-    this.boostSpeed = type === 'heli' ? 92 : 185;
+    // Minimum 1500+ KM/H (315 * 4.8 = 1512 KM/H) for every plane!
+    this.maxSpeed = maxSpeed || (type === 'heli' ? 68 : 315);
+    this.boostSpeed = boostSpeed || (type === 'heli' ? 92 : 380);
     this.nitro = 100;
     this.isBoosting = false;
     this.driftIntensity = 0;
@@ -463,11 +592,104 @@ export class Aircraft {
     this.rotorSpeed = 0;
     this.afterburners = [];
 
-    if (type === 'heli') {
+    if (useBasicModel) {
+      this._buildMesh(bodyColor, accentColor);
+    } else if (type === 'heli') {
       this._loadHeliGLB();
+    } else if (modelUrl) {
+      this._loadPlaneGLB(modelUrl, modelSize, modelRotationY);
     } else {
-      this._buildMesh();
+      this._buildMesh(bodyColor, accentColor);
     }
+  }
+
+  _addPlaneAfterburners(rearZ, exhaustY, spreadX) {
+    const outerGeo = new THREE.ConeGeometry(0.85, 20.0, 10);
+    outerGeo.rotateX(-Math.PI / 2);
+    outerGeo.translate(0, 0, -10.0);
+
+    const innerGeo = new THREE.ConeGeometry(0.42, 11.5, 8);
+    innerGeo.rotateX(-Math.PI / 2);
+    innerGeo.translate(0, 0, -5.75);
+
+    const outerMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, depthWrite: false });
+    const innerMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.96, depthWrite: false });
+
+    const offsets = spreadX > 0.05 ? [-spreadX, spreadX] : [0];
+    offsets.forEach((ex) => {
+      const grp = new THREE.Group();
+      grp.position.set(ex, exhaustY, rearZ);
+      grp.add(new THREE.Mesh(outerGeo, outerMat), new THREE.Mesh(innerGeo, innerMat));
+      grp.visible = false;
+      this.bodyGroup.add(grp);
+      this.afterburners.push(grp);
+    });
+  }
+
+  _loadPlaneGLB(url, targetSize, rotationY) {
+    loadCachedGLB(
+      url,
+      (rawModel) => {
+        rawModel.updateMatrixWorld(true);
+        const validMeshes = [];
+        rawModel.traverse((child) => {
+          if (!child.isMesh) return;
+          const n = child.name.toLowerCase();
+          const b = new THREE.Box3().setFromObject(child);
+          const s = b.getSize(new THREE.Vector3());
+          const isFlat = s.y < Math.max(s.x, s.z) * 0.02 && (s.x > 3.0 || s.z > 3.0);
+          if (isFlat || n.includes('floor') || n.includes('ground') || n.includes('shadow') || n.includes('base') || n.includes('backdrop')) {
+            child.visible = false;
+            return;
+          }
+          child.castShadow = false;
+          child.receiveShadow = true;
+          child.frustumCulled = true;
+          validMeshes.push(child);
+        });
+
+        if (validMeshes.length === 0) {
+          this._buildMesh();
+          return;
+        }
+
+        const merged = mergeStaticPlaneMeshes(rawModel);
+        const model = merged || rawModel;
+
+        const pivot = new THREE.Group();
+        pivot.add(model);
+        pivot.rotation.y = rotationY;
+        pivot.updateMatrixWorld(true);
+
+        const preBox = new THREE.Box3().setFromObject(pivot);
+        const preSize = preBox.getSize(new THREE.Vector3());
+        const maxDim = Math.max(preSize.x, preSize.y, preSize.z);
+        if (!Number.isFinite(maxDim) || maxDim <= 0.0001) {
+          this._buildMesh();
+          return;
+        }
+
+        const scaleFactor = targetSize / maxDim;
+        model.scale.setScalar(scaleFactor);
+        pivot.updateMatrixWorld(true);
+
+        const localBox = new THREE.Box3().setFromObject(pivot);
+        const localCenter = localBox.getCenter(new THREE.Vector3());
+        const localSize = localBox.getSize(new THREE.Vector3());
+
+        pivot.position.set(-localCenter.x, -localBox.min.y + 0.05, -localCenter.z);
+        this.bodyGroup.add(pivot);
+
+        const rearZ = -(localSize.z * 0.47);
+        const exhaustY = Math.max(1.2, localSize.y * this.exhaustHeightRatio);
+        const spreadX = this.exhaustSpread !== null
+          ? this.exhaustSpread
+          : Math.max(0.7, Math.min(1.5, localSize.x * 0.055));
+
+        this._addPlaneAfterburners(rearZ, exhaustY, spreadX);
+      },
+      () => this._buildMesh()
+    );
   }
 
   _loadHeliGLB() {
@@ -482,7 +704,7 @@ export class Aircraft {
           this._buildMesh();
           return;
         }
-        model.scale.setScalar(9.5 / maxDim);
+        model.scale.setScalar(11.5 / maxDim);
         model.updateMatrixWorld(true);
 
         const finalBox = new THREE.Box3().setFromObject(model);
@@ -495,7 +717,7 @@ export class Aircraft {
           if (child.isMesh) {
             child.castShadow = false;
             child.receiveShadow = true;
-            child.frustumCulled = false;
+            child.frustumCulled = true;
           }
         });
         this.bodyGroup.add(model);
@@ -511,10 +733,10 @@ export class Aircraft {
         const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.75, 10), hubMat);
         mast.position.y = -0.25;
         const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.28, 12), hubMat);
-        const blade1 = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.08, 0.46), bladeMat);
-        const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.08, 11.4), bladeMat);
-        const tip1 = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.09, 0.16), tipMat);
-        const tip2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 11.6), tipMat);
+        const blade1 = new THREE.Mesh(new THREE.BoxGeometry(13.0, 0.08, 0.48), bladeMat);
+        const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 13.0), bladeMat);
+        const tip1 = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.09, 0.16), tipMat);
+        const tip2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 13.2), tipMat);
 
         this.rotor.add(mast, hub, blade1, blade2, tip1, tip2);
         this.bodyGroup.add(this.rotor);
@@ -523,77 +745,83 @@ export class Aircraft {
     );
   }
 
-  _buildMesh() {
-    const obsidianMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.18 });
-    const violetMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b, metalness: 0.8, roughness: 0.22 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, metalness: 0.95, roughness: 0.05 });
-    const neonCyan = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
-    const neonPink = new THREE.MeshBasicMaterial({ color: 0xff2a85 });
-    const flameMat = new THREE.MeshBasicMaterial({ color: 0xff2a85, transparent: true, opacity: 0.9 });
+  _buildMesh(bodyColor = 0xe11d48, accentColor = 0xfacc15) {
+    const primaryMat = new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.72, roughness: 0.22 });
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.82, roughness: 0.25 });
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.95, roughness: 0.08 });
+    const accentMat = new THREE.MeshBasicMaterial({ color: accentColor });
 
     if (this.type === 'heli') {
-      const hull = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.45, 4.8), obsidianMat);
-      hull.position.y = 1.55;
+      // Classic Sleek Scout Helicopter with Custom Colors, Landing Skids & Tail Rotor
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.55, 5.2), primaryMat);
+      hull.position.y = 1.65;
       this.bodyGroup.add(hull);
 
-      const cockpit = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.9, 1.8), glassMat);
-      cockpit.position.set(0, 1.65, 2.0);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.24, 5.25), accentMat);
+      stripe.position.y = 1.42;
+      this.bodyGroup.add(stripe);
+
+      const cockpit = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.1, 2.0), glassMat);
+      cockpit.position.set(0, 1.75, 2.15);
+      cockpit.rotation.x = 0.18;
       this.bodyGroup.add(cockpit);
 
-      const tailBoom = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 4.8), violetMat);
-      tailBoom.position.set(0, 1.65, -4.2);
-      this.bodyGroup.add(tailBoom);
+      // Landing Skids
+      [-1.05, 1.05].forEach((sx) => {
+        const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 5.6, 8), darkMat);
+        skid.rotation.x = Math.PI / 2;
+        skid.position.set(sx, 0.14, 0.2);
+        const strutF = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.85, 0.14), darkMat);
+        strutF.position.set(sx, 0.55, 1.3);
+        const strutR = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.85, 0.14), darkMat);
+        strutR.position.set(sx, 0.55, -1.1);
+        this.bodyGroup.add(skid, strutF, strutR);
+      });
+
+      const tailBoom = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.52, 5.2), primaryMat);
+      tailBoom.position.set(0, 1.85, -4.6);
+      const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.6, 0.9), accentMat);
+      tailFin.position.set(0, 2.25, -7.0);
+      this.bodyGroup.add(tailBoom, tailFin);
+
+      this.tailRotor = new THREE.Group();
+      this.tailRotor.position.set(0.28, 2.1, -7.0);
+      this.tailRotor.add(
+        new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.9, 0.18), accentMat),
+        new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.18, 1.9), accentMat)
+      );
+      this.bodyGroup.add(this.tailRotor);
+
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.65, 8), darkMat);
+      mast.position.set(0, 2.6, 0);
+      this.bodyGroup.add(mast);
 
       this.rotor = new THREE.Group();
-      this.rotor.position.set(0, 2.55, 0);
+      this.rotor.position.set(0, 2.95, 0);
       this.rotor.add(
-        new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.07, 0.36), neonCyan),
-        new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.07, 9.4), neonCyan)
+        new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.08, 0.36), darkMat),
+        new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 10.8), darkMat),
+        new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.09, 0.14), accentMat),
+        new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 11.0), accentMat)
       );
       this.bodyGroup.add(this.rotor);
     } else {
-      const fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.95, 8.8), obsidianMat);
-      fuselage.position.y = 1.25;
+      const fuselage = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.6, 16.0), darkMat);
+      fuselage.position.y = 2.0;
       this.bodyGroup.add(fuselage);
-
-      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.85, 3.1, 4), violetMat);
-      nose.rotation.x = Math.PI / 2;
-      nose.rotation.y = Math.PI / 4;
-      nose.position.set(0, 1.22, 5.9);
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(1.5, 5.5, 4), primaryMat);
+      nose.rotation.x = Math.PI / 2; nose.rotation.y = Math.PI / 4; nose.position.set(0, 2.0, 10.6);
       this.bodyGroup.add(nose);
-
-      const wings = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.16, 2.8), violetMat);
-      wings.position.set(0, 1.18, -0.5);
+      const wings = new THREE.Mesh(new THREE.BoxGeometry(21.0, 0.25, 4.6), primaryMat);
+      wings.position.set(0, 1.9, -0.6);
       this.bodyGroup.add(wings);
-
-      const wingEdge = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.18, 0.16), neonCyan);
-      wingEdge.position.set(0, 1.18, 0.9);
+      const wingEdge = new THREE.Mesh(new THREE.BoxGeometry(21.2, 0.28, 0.22), accentMat);
+      wingEdge.position.set(0, 1.9, 1.7);
       this.bodyGroup.add(wingEdge);
-
-      const wingTrail = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.14, 0.14), neonPink);
-      wingTrail.position.set(0, 1.18, -1.9);
-      this.bodyGroup.add(wingTrail);
-
-      [-0.95, 0.95].forEach((fx) => {
-        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.0, 1.7), neonPink);
-        fin.position.set(fx, 2.15, -3.5);
-        fin.rotation.z = fx > 0 ? -0.26 : 0.26;
-        this.bodyGroup.add(fin);
-      });
-
-      const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.62, 2.6), glassMat);
-      canopy.position.set(0, 1.85, 1.6);
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.0, 4.2), glassMat);
+      canopy.position.set(0, 3.0, 2.6);
       this.bodyGroup.add(canopy);
-
-      const flameGeo = new THREE.ConeGeometry(0.36, 3.0, 8);
-      flameGeo.rotateX(-Math.PI / 2);
-      [-0.48, 0.48].forEach((ex) => {
-        const flame = new THREE.Mesh(flameGeo, flameMat);
-        flame.position.set(ex, 1.2, -5.8);
-        flame.visible = false;
-        this.bodyGroup.add(flame);
-        this.afterburners.push(flame);
-      });
+      this._addPlaneAfterburners(-8.0, 1.9, 0.9);
     }
   }
 
@@ -638,42 +866,75 @@ export class Aircraft {
       this.pitch = THREE.MathUtils.lerp(this.pitch, (this.speed / this.maxSpeed) * 0.26, dt * 5);
       this.roll = THREE.MathUtils.lerp(this.roll, -steer * 0.34, dt * 5);
     } else {
-      const top = this.isBoosting ? this.boostSpeed : this.maxSpeed;
-      if (accel > 0) this.speed = Math.min(top, this.speed + (this.isBoosting ? 90 : 58) * dt);
-      else if (accel < 0) this.speed = Math.max(0, this.speed - 65 * dt);
-      else this.speed *= Math.pow(0.42, dt);
+      const airborne = this.root.position.y > 0.45;
 
-      const airborne = this.root.position.y > 0.3;
-      const stallSpeed = 42;
-      if (this.speed > 2) this.yaw += steer * (airborne ? 1.55 : 1.1) * dt;
+      // Ground speed cap raised to 900 KM/H (187.5 * 4.8 = 900 KM/H); full 1500-2300 KM/H once airborne!
+      const top = !airborne
+        ? (this.isBoosting ? 187.5 : 145)
+        : (this.isBoosting ? this.boostSpeed : this.maxSpeed);
 
-      if (isControlled && accel > 0 && this.speed >= stallSpeed) {
-        if (climbInput > 0) this.vy = Math.min(34, this.vy + 48 * dt);
-        else if (climbInput < 0 && airborne) this.vy = Math.max(-32, this.vy - 48 * dt);
+      const accelRate = !airborne
+        ? (this.isBoosting ? 125 : 78)
+        : (this.isBoosting ? 185 : 122);
+
+      if (accel > 0) {
+        this.speed = this.speed < top
+          ? Math.min(top, this.speed + accelRate * dt)
+          : THREE.MathUtils.lerp(this.speed, top, dt * 3);
+      } else if (accel < 0) {
+        this.speed = airborne
+          ? Math.max(45, this.speed - 110 * dt)
+          : Math.max(-22, this.speed - 75 * dt);
+      } else {
+        this.speed *= Math.pow(airborne ? 0.72 : 0.32, dt);
+      }
+
+      const stallSpeed = 36;
+      if (Math.abs(this.speed) > 0.6) {
+        const dirSign = this.speed >= 0 ? 1 : -1;
+        this.yaw += steer * (airborne ? 1.45 : 1.35) * dirSign * dt;
+      }
+
+      // Take off anywhere on the map (runway, airport, or city streets!) once speed >= stallSpeed
+      const canLift = airborne || this.speed >= stallSpeed;
+
+      if (isControlled && accel > 0 && canLift) {
+        if (climbInput > 0) this.vy = Math.min(46, this.vy + 58 * dt);
+        else if (climbInput < 0 && airborne) this.vy = Math.max(-44, this.vy - 58 * dt);
         else this.vy = THREE.MathUtils.lerp(this.vy, 0, dt * 4);
       } else if (airborne) {
-        const gravityPull = this.speed < stallSpeed ? 34 : 18;
-        this.vy = Math.max(-42, this.vy - gravityPull * dt);
+        const gravityPull = this.speed < stallSpeed ? 36 : 18;
+        this.vy = Math.max(-46, this.vy - gravityPull * dt);
       } else {
         this.vy = 0;
       }
 
       const targetPitch = airborne
-        ? THREE.MathUtils.clamp(-this.vy * 0.022, -0.5, 0.55)
-        : (accel > 0 && this.speed >= stallSpeed && climbInput > 0 ? -0.2 : 0);
+        ? THREE.MathUtils.clamp(-this.vy * 0.018, -0.5, 0.55)
+        : (accel > 0 && canLift && climbInput > 0 ? -0.2 : 0);
       this.pitch = THREE.MathUtils.lerp(this.pitch, targetPitch, dt * 6);
-      this.roll = THREE.MathUtils.lerp(this.roll, airborne ? -steer * 0.62 : -steer * 0.06, dt * 6);
+      this.roll = THREE.MathUtils.lerp(this.roll, airborne ? -steer * 0.62 : -steer * 0.05, dt * 6);
 
       this.afterburners.forEach((f) => {
-        f.visible = isControlled && accel > 0 && (this.isBoosting || this.speed > 35);
-        if (f.visible) f.scale.set(1, 1, (this.isBoosting ? 1.5 : 0.75) + Math.random() * 0.5);
+        f.visible = isControlled && this.isBoosting;
+        if (f.visible) {
+          const pulseLen = 1.35 + Math.random() * 0.65;
+          const pulseRad = 0.95 + Math.random() * 0.2;
+          f.scale.set(pulseRad, pulseRad, pulseLen);
+        }
       });
     }
 
     this.root.position.x += Math.sin(this.yaw) * this.speed * dt;
     this.root.position.z += Math.cos(this.yaw) * this.speed * dt;
-    this.root.position.y = Math.max(0.09, Math.min(280, this.root.position.y + this.vy * dt));
+    this.root.position.y = Math.max(0.09, Math.min(320, this.root.position.y + this.vy * dt));
     if (this.root.position.y <= 0.09 && this.vy < 0) this.vy = 0;
+
+    if (this.root.position.y < 14 && this.type === 'plane' && world?.colliders) {
+      if (resolveBuildingCollision(this.root.position, 3.2, world.colliders)) {
+        this.speed *= -0.25;
+      }
+    }
 
     this.root.position.x = THREE.MathUtils.clamp(this.root.position.x, -world.cityHalf, world.cityHalf);
     this.root.position.z = THREE.MathUtils.clamp(this.root.position.z, -world.cityHalf, world.cityHalf);
@@ -821,7 +1082,7 @@ export class Tank {
           if (c.isMesh) {
             c.castShadow = false;
             c.receiveShadow = true;
-            c.frustumCulled = false;
+            c.frustumCulled = true;
           }
         });
         this.hullGroup.add(model);

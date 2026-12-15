@@ -1,13 +1,20 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 
 import { AudioEngine } from './audio.js';
 import { buildCityWorld, updateWorldProps, resolveBuildingCollision } from './world.js';
 import { PlayerController } from './player.js';
-import { CyberCar, Aircraft, Tank, createExoticRivalMesh } from './vehicles.js';
+import { CyberCar, Aircraft, Tank } from './vehicles.js';
 import { buildSouthZone, Watercraft } from './south.js';
 
 const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
   ('ontouchstart' in window && window.innerWidth < 1024);
+
+const rivalLoader = new GLTFLoader();
+const rivalDraco = new DRACOLoader();
+rivalDraco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
+rivalLoader.setDRACOLoader(rivalDraco);
 
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({
@@ -16,21 +23,22 @@ const renderer = new THREE.WebGLRenderer({
   logarithmicDepthBuffer: false,
   powerPreference: 'high-performance'
 });
-renderer.setPixelRatio(IS_MOBILE ? 1 : Math.min(window.devicePixelRatio, 1.15));
+renderer.setPixelRatio(IS_MOBILE ? Math.min(window.devicePixelRatio, 1.15) : Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = !IS_MOBILE;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.88;
+renderer.toneMappingExposure = 0.94;
 
 const scene = new THREE.Scene();
+// Higher near plane (1.6) boosts depth-buffer precision so distant roads & helipad never z-fight or disappear
 const camera = new THREE.PerspectiveCamera(
   60,
   window.innerWidth / window.innerHeight,
-  1.0,
-  IS_MOBILE ? 950 : 1450
+  1.6,
+  IS_MOBILE ? 1150 : 1750
 );
 
 window.addEventListener('resize', () => {
@@ -43,87 +51,208 @@ const audio = new AudioEngine();
 const world = buildCityWorld(scene, renderer, { isMobile: IS_MOBILE });
 const south = buildSouthZone(scene, world);
 
-// Start player in the Grand HQ Courtyard facing their starter car & skyline
 const player = new PlayerController(scene);
 player.root.position.set(world.hqStartPos.x, 0.16, world.hqStartPos.z);
 player.yaw = Math.PI;
-let playerFallVel = 0;
 let jetpackEnabled = false;
 
 const fleet = [];
 
+function applyCustomPaintToRoot(root, paintHex) {
+  if (paintHex === null || paintHex === undefined) return;
+  root.traverse((child) => {
+    if (!child.isMesh || !child.material) return;
+    if (child.userData._customPaintHex === paintHex) return;
+
+    const meshName = (child.name || '').toLowerCase();
+    const mats = Array.isArray(child.material) ? child.material : [child.material];
+    const painted = mats.map((m) => {
+      const mName = (m.name || '').toLowerCase();
+      const isSkipPart =
+        m.transparent ||
+        mName.includes('glass') || mName.includes('window') || mName.includes('windshield') ||
+        mName.includes('tire') || mName.includes('tyre') || mName.includes('rubber') ||
+        mName.includes('wheel') || mName.includes('rim') || mName.includes('brake') ||
+        mName.includes('light') || mName.includes('lamp') || mName.includes('flame') ||
+        mName.includes('exhaust') || mName.includes('interior') || mName.includes('seat') ||
+        meshName.includes('wheel') || meshName.includes('tire') || meshName.includes('glass') ||
+        meshName.includes('light') || meshName.includes('flame');
+
+      if (isSkipPart || !m.color) return m;
+
+      const lum = m.color.r * 0.299 + m.color.g * 0.587 + m.color.b * 0.114;
+      if (lum > 0.14 || m.map) {
+        const cm = m.clone();
+        cm.color.setHex(paintHex);
+        if (cm.metalness !== undefined) cm.metalness = 0.72;
+        if (cm.roughness !== undefined) cm.roughness = 0.22;
+        cm.needsUpdate = true;
+        return cm;
+      }
+      return m;
+    });
+
+    child.material = Array.isArray(child.material) ? painted : painted[0];
+    child.userData._customPaintHex = paintHex;
+  });
+}
+
 function spawnCarByType(type, x, z, yaw = Math.PI, extra = {}) {
+  const { customPaintHex, ...carExtra } = extra;
   let veh;
   if (type === 'lambo') {
     veh = new CyberCar(scene, {
-      x, z, yaw, bodyColor: 0xffd000, accentColor: 0x00e5ff, name: 'Lamborghini Aventador SVJ',
+      x, z, yaw, bodyColor: customPaintHex || 0xffd000, accentColor: 0x00e5ff, name: 'Lamborghini Aventador SVJ',
       modelUrl: './models/lambo.glb', modelRotationY: 0, modelYOffset: 0, modelSize: 6.4,
-      maxSpeed: 73, boostSpeed: 92, soundProfile: 'v12', boostAudioUrl: './audio/terzo.mp3', ...extra
+      maxSpeed: 73, boostSpeed: 92, soundProfile: 'v12', boostAudioUrl: './audio/terzo.mp3', ...carExtra
     });
   } else if (type === 'hyper') {
     veh = new CyberCar(scene, {
-      x, z, yaw, bodyColor: 0x0ea5e9, accentColor: 0x38bdf8, name: 'Cyber Hypercar',
+      x, z, yaw, bodyColor: customPaintHex || 0x0ea5e9, accentColor: 0x38bdf8, name: 'Cyber Volt X',
       modelUrl: './models/car3.glb', modelRotationY: 0, modelYOffset: -0.06, modelSize: 6.7,
       wheelSpinAxis: 'x', wheelSpinSign: -1, wheelSteerAxis: 'y', wheelSteerSign: 1,
       maxSpeed: 125, boostSpeed: 125, accelPower: 68, boostPower: 110,
-      soundProfile: 'electric', boostAudioUrl: null, ...extra
+      soundProfile: 'volt', boostAudioUrl: null, ...carExtra
     });
   } else if (type === 'car4') {
     veh = new CyberCar(scene, {
-      x, z, yaw, bodyColor: 0x06b6d4, accentColor: 0x00f0ff, name: 'Plasma Phantom GT',
+      x, z, yaw, bodyColor: customPaintHex || 0x06b6d4, accentColor: 0x00f0ff, name: 'Plasma Phantom',
       modelUrl: './models/car4.glb', modelRotationY: Math.PI, modelYOffset: 0, modelSize: 6.5,
       maxSpeed: 105, boostSpeed: 132, accelPower: 60, boostPower: 98,
-      soundProfile: 'plasma', boostAudioUrl: null, ...extra
+      soundProfile: 'plasma', boostAudioUrl: null, ...carExtra
     });
   } else if (type === 'car5') {
     veh = new CyberCar(scene, {
-      x, z, yaw, bodyColor: 0xa855f7, accentColor: 0xe879f9, name: 'Quantum Hover RS',
+      x, z, yaw, bodyColor: customPaintHex || 0xa855f7, accentColor: 0xe879f9, name: 'Quantum Eclipse',
       modelUrl: './models/car5.glb', modelRotationY: 0, modelYOffset: 0, modelSize: 6.5,
       maxSpeed: 118, boostSpeed: 148, accelPower: 66, boostPower: 112,
-      soundProfile: 'quantum', boostAudioUrl: null, ...extra
+      soundProfile: 'quantum', boostAudioUrl: null, ...carExtra
     });
   } else if (type === 'car6') {
     veh = new CyberCar(scene, {
-      x, z, yaw, bodyColor: 0xf43f5e, accentColor: 0xfacc15, name: 'Nova Hyperion X',
+      x, z, yaw, bodyColor: customPaintHex || 0xf43f5e, accentColor: 0xfacc15, name: 'Nova Hyperion',
       modelUrl: './models/car6.glb', modelRotationY: Math.PI, modelYOffset: 0, modelSize: 6.8,
       maxSpeed: 135, boostSpeed: 165, accelPower: 74, boostPower: 125,
-      soundProfile: 'hyperion', boostAudioUrl: null, animateWheels: false, ...extra
+      soundProfile: 'hyperion', boostAudioUrl: null, animateWheels: false, ...carExtra
     });
   } else if (type === 'tank') {
     veh = new Tank(scene, { x, z, yaw });
   } else {
     veh = new CyberCar(scene, {
-      x, z, yaw, bodyColor: 0xe11d48, accentColor: 0xffbe0b, name: 'Supercar #2',
+      x, z, yaw, bodyColor: customPaintHex || 0xe11d48, accentColor: 0xffbe0b, name: 'Apex Viper GT',
       modelUrl: './models/car2.glb', modelRotationY: 0, modelYOffset: 0, modelSize: 6.4,
-      maxSpeed: 82, boostSpeed: 102, soundProfile: 'v10', boostAudioUrl: null, ...extra
+      maxSpeed: 82, boostSpeed: 102, soundProfile: 'viper', boostAudioUrl: null, ...carExtra
     });
   }
 
+  veh.root.rotation.order = 'YXZ';
+  if (customPaintHex !== null && customPaintHex !== undefined) {
+    veh.customPaintHex = customPaintHex;
+    applyCustomPaintToRoot(veh.root, customPaintHex);
+  }
   resolveBuildingCollision(veh.root.position, veh.isTank ? 3.5 : 2.1, world.colliders);
   fleet.push(veh);
   return veh;
 }
 
-// HQ Starter Car right in the Grand HQ Courtyard
-spawnCarByType('car2', 56.5, 42, Math.PI, { name: 'HQ Supercar #2' });
+// HQ Starter Car right in the Closed Grand HQ Courtyard
+spawnCarByType('car2', 56.5, 42, Math.PI, { name: 'Apex Viper GT' });
 
-// West Racetrack Starter Car
-spawnCarByType('car2', world.raceStartPos.x, world.raceStartPos.z + 10, world.raceStartYaw, {
-  name: 'Grand Prix Race Car',
+// West Racetrack Starter Car — parked inside the Grand Prix Paddock Car Garage
+const rgPos = world.raceGaragePos || new THREE.Vector3(-516, 0.16, 78);
+const rgYaw = world.raceGarageYaw !== undefined ? world.raceGarageYaw : -Math.PI / 2;
+spawnCarByType('car2', rgPos.x, rgPos.z, rgYaw, {
+  name: 'Apex Viper GT (Grand Prix)',
   isRaceStarter: true
 });
 
-// North Cargo Hub 5-Bay Fleet (car2, car3/hyper, Lambo in the middle, car3/hyper, car2)
-spawnCarByType('car2',  -28, -522, 0, { name: 'Cargo Supercar #2', isDeliveryStarter: true });
-spawnCarByType('hyper', -14, -522, 0, { name: 'Cargo Cyber Hypercar', isDeliveryStarter: true });
-spawnCarByType('lambo',   0, -522, 0, { name: 'North Express Lambo SVJ', isDeliveryStarter: true });
-spawnCarByType('hyper',  14, -522, 0, { name: 'Cargo Cyber Hypercar II', isDeliveryStarter: true });
-spawnCarByType('car2',   28, -522, 0, { name: 'Cargo Supercar GT', isDeliveryStarter: true });
+// North Auto-Logistics & Parking Depot 5-Bay Fleet
+spawnCarByType('car2',  -28, -522, 0, { name: 'Apex Viper GT', isDeliveryStarter: true });
+spawnCarByType('hyper', -14, -522, 0, { name: 'Cyber Volt X', isDeliveryStarter: true });
+spawnCarByType('lambo',   0, -522, 0, { name: 'Lamborghini Aventador SVJ', isDeliveryStarter: true });
+spawnCarByType('car5',   14, -522, 0, { name: 'Quantum Eclipse', isDeliveryStarter: true });
+spawnCarByType('car6',   28, -522, 0, { name: 'Nova Hyperion', isDeliveryStarter: true });
 
-// Airport Aircraft + Steamer moored snug alongside the South Pier wooden dock!
+// --- EXPANDED AIRPORT 4-BAY HANGAR FLEET (Unique Engine + Boost Audio & 1500+ KM/H!) ---
+const hangarBays = world.airportHangarBays || [
+  { x: 548, z: -315, yaw: Math.PI / 2 },
+  { x: 548, z: -240, yaw: Math.PI / 2 },
+  { x: 548, z: -165, yaw: Math.PI / 2 },
+  { x: 548, z:  -90, yaw: Math.PI / 2 }
+];
+
+const planeSpecs = [
+  {
+    name: 'Starter Prop Plane',
+    modelUrl: './models/starterplane.glb',
+    modelSize: 23.0,
+    modelRotationY: Math.PI,
+    exhaustSpread: 0.90,
+    exhaustHeightRatio: 0.34,
+    soundProfile: 'prop_plane',
+    maxSpeed: 315,
+    boostSpeed: 380
+  },
+  {
+    name: 'Raptor Fighter Jet',
+    modelUrl: './models/fighterjet.glb',
+    modelSize: 28.0,
+    modelRotationY: 0,
+    exhaustSpread: 1.05,
+    exhaustHeightRatio: 0.34,
+    soundProfile: 'jet',
+    maxSpeed: 345,
+    boostSpeed: 415
+  },
+  {
+    name: 'Valkyrie Jet Mk-II',
+    modelUrl: './models/fighterjet2.glb',
+    modelSize: 30.0,
+    modelRotationY: Math.PI,
+    exhaustSpread: 1.00,
+    exhaustHeightRatio: 0.34,
+    soundProfile: 'valkyrie_jet',
+    maxSpeed: 375,
+    boostSpeed: 445
+  },
+  {
+    name: 'Apex Stealth Jet',
+    modelUrl: './models/fighterjet3.glb',
+    modelSize: 32.0,
+    modelRotationY: Math.PI / 2,
+    exhaustSpread: 1.15,
+    exhaustHeightRatio: 0.32,
+    soundProfile: 'stealth_jet',
+    maxSpeed: 410,
+    boostSpeed: 480
+  }
+];
+
+planeSpecs.forEach((spec, idx) => {
+  const bay = hangarBays[idx] || hangarBays[0];
+  const plane = new Aircraft(scene, {
+    x: bay.x,
+    z: bay.z,
+    yaw: bay.yaw,
+    type: 'plane',
+    name: spec.name,
+    modelUrl: spec.modelUrl,
+    modelSize: spec.modelSize,
+    modelRotationY: spec.modelRotationY,
+    exhaustSpread: spec.exhaustSpread,
+    exhaustHeightRatio: spec.exhaustHeightRatio,
+    soundProfile: spec.soundProfile,
+    maxSpeed: spec.maxSpeed,
+    boostSpeed: spec.boostSpeed
+  });
+  plane.hangarBayIndex = idx;
+  fleet.push(plane);
+});
+
+// Clean Airport Helipad (GLB Chopper only — childish box heli removed!) + South Pier Steamer
+const airportHeliPos = world.airportHelipadPos || { x: 565, z: 245 };
 fleet.push(
-  new Aircraft(scene, { x: 660, z: 120, yaw: Math.PI, type: 'plane' }),
-  new Aircraft(scene, { x: 570, z: -35, yaw: -Math.PI / 2, type: 'heli' }),
+  new Aircraft(scene, { x: airportHeliPos.x, z: airportHeliPos.z, yaw: Math.PI / 2, type: 'heli', name: 'Neon Vice Chopper' }),
   new Watercraft(scene, { x: 24, z: 621.5, yaw: Math.PI / 2, type: 'steamer' })
 );
 
@@ -141,6 +270,52 @@ if (world.rooftopHelipads) {
   });
 }
 
+// Custom GLB AI Rival Race Car Builder
+function createGlbRivalMesh({ modelUrl, modelRotationY = 0, modelSize = 6.6, paintHex }) {
+  const holder = new THREE.Group();
+
+  rivalLoader.load(modelUrl, (gltf) => {
+    const model = gltf.scene;
+    model.updateMatrixWorld(true);
+    const validMeshes = [];
+
+    model.traverse((child) => {
+      if (!child.isMesh) return;
+      const n = child.name.toLowerCase();
+      const b = new THREE.Box3().setFromObject(child);
+      const s = b.getSize(new THREE.Vector3());
+      const isFlat = s.y < Math.max(s.x, s.z) * 0.035 && (s.x > 1.2 || s.z > 1.2);
+      if (isFlat || n.includes('floor') || n.includes('ground') || n.includes('shadow') || n.includes('plane') || n.includes('base')) {
+        child.visible = false;
+        return;
+      }
+      child.castShadow = false;
+      child.receiveShadow = !IS_MOBILE;
+      validMeshes.push(child);
+    });
+
+    const box = new THREE.Box3();
+    validMeshes.forEach((m) => box.expandByObject(m));
+    const sz = box.getSize(new THREE.Vector3());
+    model.scale.setScalar(modelSize / (Math.max(sz.x, sz.y, sz.z) || 1));
+    model.updateMatrixWorld(true);
+
+    const finalBox = new THREE.Box3();
+    validMeshes.forEach((m) => finalBox.expandByObject(m));
+    const center = finalBox.getCenter(new THREE.Vector3());
+    model.position.set(-center.x, -finalBox.min.y, -center.z);
+
+    applyCustomPaintToRoot(model, paintHex);
+
+    const pivot = new THREE.Group();
+    pivot.rotation.y = modelRotationY;
+    pivot.add(model);
+    holder.add(pivot);
+  });
+
+  return holder;
+}
+
 let activeCar = null;
 let started = false;
 let cash = 0;
@@ -155,10 +330,13 @@ const upVec = new THREE.Vector3(0, 1, 0);
 
 let planeMissionActive = false;
 let ringsPassed = 0;
+let hasFlownPlaneOnce = false; // Hides runway tutorial banner permanently after your first flight!
 
 let deliveryMissionActive = false;
 let deliveryStage = 0;
+let deliveryPhase = 'drive';
 let parkHoldTimer = 0;
+const deliveredCars = new Set();
 
 let islandMissionActive = false;
 let islandStage = 0;
@@ -209,6 +387,19 @@ missionHud.className = 'hud-chip';
 missionHud.style.cssText = 'display:none;border-color:#22c55e;color:#22c55e;font-weight:bold;';
 topRight.appendChild(missionHud);
 
+const deliveryBanner = document.createElement('div');
+deliveryBanner.style.cssText = 'display:none;position:fixed;top:140px;left:50%;transform:translateX(-50%);padding:12px 26px;border-radius:12px;background:rgba(15,23,42,0.92);border:2px solid #22c55e;color:#f8fafc;font:bold 15px/1.4 monospace;text-align:center;box-shadow:0 0 24px rgba(34,197,94,0.45);pointer-events:none;z-index:1001;max-width:90vw;';
+document.body.appendChild(deliveryBanner);
+
+function setDeliveryBanner(visible, text = '', borderHex = '#22c55e') {
+  deliveryBanner.style.display = visible ? 'block' : 'none';
+  if (visible) {
+    deliveryBanner.style.borderColor = borderHex;
+    deliveryBanner.style.boxShadow = `0 0 22px ${borderHex}66`;
+    deliveryBanner.innerHTML = text;
+  }
+}
+
 const countdownEl = document.createElement('div');
 countdownEl.style.cssText = 'display:none;position:fixed;top:40%;left:50%;transform:translate(-50%,-50%);font:900 76px monospace;color:#ffbe0b;text-shadow:0 0 28px #ff2a85;pointer-events:none;z-index:1002;';
 document.body.appendChild(countdownEl);
@@ -229,7 +420,7 @@ function renderMissionModal() {
 
   const m3Badge = missionStatus.deliveryDone
     ? '<span style="color:#22c55e;font-weight:bold;">COMPLETED (+$6,000)</span>'
-    : deliveryMissionActive ? `<span style="color:#f97316;font-weight:bold;">STAGE ${deliveryStage + 1}/3</span>` : '<span style="color:#ffbe0b;font-weight:bold;">READY</span>';
+    : deliveryMissionActive ? `<span style="color:#22c55e;font-weight:bold;">CAR ${deliveryStage + 1}/3</span>` : '<span style="color:#ffbe0b;font-weight:bold;">READY</span>';
 
   const m4Badge = missionStatus.islandDone
     ? '<span style="color:#22c55e;font-weight:bold;">COMPLETED (+$7,500)</span>'
@@ -241,23 +432,23 @@ function renderMissionModal() {
       <button id="close-missions" style="background:none;border:1px solid #ffbe0b;color:#ffbe0b;cursor:pointer;padding:2px 8px;border-radius:6px;">X</button>
     </div>
     <div style="padding:12px;border-radius:10px;background:rgba(30,41,59,0.85);border:1px solid #ff2a85;margin-bottom:10px;">
-      <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><b style="color:#ff2a85;">MISSION 1: MEGA RACETRACK GRAND PRIX</b>${m1Badge}</div>
-      <div style="color:#cbd5e1;margin-bottom:8px;">Enter the parked Race Car at the West Racetrack (or press <b>[E]</b>) to beat Ferrari, Bugatti & McLaren!</div>
-      <button id="start-m1-btn" style="background:#ff2a85;color:#fff;border:none;padding:6px 12px;border-radius:6px;font-weight:bold;cursor:pointer;">${raceMissionActive ? 'STOP RACE' : 'TELEPORT TO RACETRACK'}</button>
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><b style="color:#ff2a85;">MISSION 1: GRAND PRIX STADIUM</b>${m1Badge}</div>
+      <div style="color:#cbd5e1;margin-bottom:8px;">Grab the Race Car inside the Paddock Garage (or drive to the Start Arch & press <b>[E]</b>) to race custom GLB supercars!</div>
+      <button id="start-m1-btn" style="background:#ff2a85;color:#fff;border:none;padding:6px 12px;border-radius:6px;font-weight:bold;cursor:pointer;">${raceMissionActive ? 'STOP RACE' : 'TELEPORT TO PADDOCK GARAGE'}</button>
     </div>
     <div style="padding:12px;border-radius:10px;background:rgba(30,41,59,0.85);border:1px solid #00f0ff;margin-bottom:10px;">
-      <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><b style="color:#00f0ff;">MISSION 2: SKY RING MASTER (PLANE)</b>${m2Badge}</div>
-      <div style="color:#cbd5e1;margin-bottom:8px;">Enter the Neon Vice Jet at the East Airport to start automatically. Fly through all 10 wide sky loops!</div>
-      <button id="go-airport-btn" style="background:#00f0ff;color:#0f172a;border:none;padding:6px 12px;border-radius:6px;font-weight:bold;cursor:pointer;">TELEPORT TO AIRPORT RUNWAY</button>
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><b style="color:#00f0ff;">MISSION 2: SKY RING MASTER (AIRPORT)</b>${m2Badge}</div>
+      <div style="color:#cbd5e1;margin-bottom:8px;">Pick any 1500+ KM/H jet inside the 4-Bay Airport Hangars, taxi onto Runway 01, and fly through all 10 sky loops!</div>
+      <button id="go-airport-btn" style="background:#00f0ff;color:#0f172a;border:none;padding:6px 12px;border-radius:6px;font-weight:bold;cursor:pointer;">TELEPORT TO AIRPORT HANGARS</button>
     </div>
-    <div style="padding:12px;border-radius:10px;background:rgba(30,41,59,0.85);border:1px solid #f97316;margin-bottom:10px;">
-      <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><b style="color:#f97316;">MISSION 3: MULTI-FLOOR GARAGE PARKING</b>${m3Badge}</div>
-      <div style="color:#cbd5e1;margin-bottom:8px;">Press <b>[E]</b> anywhere in the North Cargo Hub to deliver through Level 1, Level 2, and Level 3 VIP Rooftop!</div>
-      <button id="go-north-btn" style="background:#f97316;color:#0f172a;border:none;padding:6px 12px;border-radius:6px;font-weight:bold;cursor:pointer;">${deliveryMissionActive ? 'STOP DELIVERY' : 'TELEPORT TO NORTH CARGO HUB'}</button>
+    <div style="padding:12px;border-radius:10px;background:rgba(30,41,59,0.85);border:1px solid #22c55e;margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><b style="color:#22c55e;">MISSION 3: 3-CAR AUTO DEPOT DELIVERY</b>${m3Badge}</div>
+      <div style="color:#cbd5e1;margin-bottom:8px;">Deliver 3 supercars from North Auto Depot: <b>Car 1 → Emerald Parking</b>, <b>Car 2 → Airport Sky-Deck</b>, <b>Car 3 → Magenta VIP Tower</b>!</div>
+      <button id="go-north-btn" style="background:#22c55e;color:#0f172a;border:none;padding:6px 12px;border-radius:6px;font-weight:bold;cursor:pointer;">${deliveryMissionActive ? 'STOP DELIVERY' : 'TELEPORT TO NORTH AUTO DEPOT'}</button>
     </div>
     <div style="padding:12px;border-radius:10px;background:rgba(30,41,59,0.85);border:1px solid #38bdf8;">
-      <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><b style="color:#38bdf8;">MISSION 4: 5-ISLAND STEAMER DELIVERY</b>${m4Badge}</div>
-      <div style="color:#cbd5e1;margin-bottom:8px;">Board the Steamer at South Pier and hold <b>5 seconds</b> at each of the 5 themed islands!</div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:4px;"><b style="color:#38bdf8;">MISSION 4: 5-ISLAND PARCEL DELIVERY</b>${m4Badge}</div>
+      <div style="color:#cbd5e1;margin-bottom:8px;">Board the Steamer at South Pier and <b>STOP</b> inside the glowing island drop zone for 5 seconds at each island!</div>
       <button id="go-south-btn" style="background:#38bdf8;color:#0f172a;border:none;padding:6px 12px;border-radius:6px;font-weight:bold;cursor:pointer;">${islandMissionActive ? 'STOP ISLAND DELIVERY' : 'TELEPORT TO SOUTH PIER'}</button>
     </div>
     <div style="margin-top:12px;color:#94a3b8;text-align:center;">Press [M] or [ESC] to close</div>
@@ -269,23 +460,24 @@ function renderMissionModal() {
     if (raceMissionActive) stopRaceMission('RACE STOPPED');
     else {
       const pos = activeCar ? activeCar.root.position : player.root.position;
-      pos.set(world.raceStartPos.x + 8, 0.09, world.raceStartPos.z + 18);
-      showToast('AT RACETRACK! ENTER THE RACE CAR [F] OR PRESS [E]');
+      const gp = world.raceGaragePos || new THREE.Vector3(-516, 0.16, 78);
+      pos.set(gp.x - 16, 0.09, gp.z);
+      showToast('AT PADDOCK GARAGE! ENTER RACE CAR [F] OR DRIVE TO ARCH [E]');
     }
   });
   document.getElementById('go-airport-btn').addEventListener('click', () => {
     const pos = activeCar ? activeCar.root.position : player.root.position;
-    pos.set(640, 0.09, 120);
+    pos.set(604, 0.09, -165);
     closeModals();
-    showToast('AT RUNWAY! PRESS [F] TO ENTER THE JET & START MISSION 2');
+    showToast('AT AIRPORT HANGARS! BOARD ANY PLANE [F]');
   });
   document.getElementById('go-north-btn').addEventListener('click', () => {
     closeModals();
-    if (deliveryMissionActive) stopDeliveryMission('DELIVERY MISSION CANCELLED');
+    if (deliveryMissionActive) stopDeliveryMission('CARGO DELIVERY CANCELLED');
     else {
       const pos = activeCar ? activeCar.root.position : player.root.position;
-      pos.set(world.northStartPos.x, 0.09, world.northStartPos.z + 14);
-      showToast('AT NORTH CARGO HUB! PRESS [E] ANYWHERE TO START DELIVERY');
+      pos.set(world.northStartPos.x, 0.09, world.northStartPos.z - 12);
+      showToast('AT NORTH AUTO DEPOT! ENTER ANY CAR [F] OR PRESS [E] TO START');
     }
   });
   document.getElementById('go-south-btn').addEventListener('click', () => {
@@ -311,23 +503,27 @@ function renderGarageModal() {
       <button id="close-garage" style="background:none;border:1px solid #facc15;color:#facc15;cursor:pointer;padding:2px 8px;border-radius:6px;">X</button>
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:rgba(30,41,59,0.8);border-radius:8px;margin-bottom:8px;">
+      <div><b>Apex Viper GT</b><br><span style="color:#94a3b8;">Twin-Turbo V10 • $2,000</span></div>
+      <button class="buy-btn" data-car="car2" data-cost="2000" style="background:#e11d48;color:#fff;border:none;padding:6px 12px;border-radius:6px;font-weight:bold;cursor:pointer;">BUY</button>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:rgba(30,41,59,0.8);border-radius:8px;margin-bottom:8px;">
       <div><b>Lamborghini Aventador SVJ</b><br><span style="color:#94a3b8;">V12 Supercar • $3,000</span></div>
       <button class="buy-btn" data-car="lambo" data-cost="3000" style="background:#facc15;color:#0f172a;border:none;padding:6px 12px;border-radius:6px;font-weight:bold;cursor:pointer;">BUY</button>
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:rgba(30,41,59,0.8);border-radius:8px;margin-bottom:8px;">
-      <div><b>Cyber Hypercar</b><br><span style="color:#94a3b8;">600 KM/H Electric • $6,000</span></div>
+      <div><b>Cyber Volt X</b><br><span style="color:#94a3b8;">Dual-Motor EV Hypercar • $6,000</span></div>
       <button class="buy-btn" data-car="hyper" data-cost="6000" style="background:#00f0ff;color:#0f172a;border:none;padding:6px 12px;border-radius:6px;font-weight:bold;cursor:pointer;">BUY</button>
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:rgba(30,41,59,0.8);border-radius:8px;margin-bottom:8px;">
-      <div><b>Plasma Phantom GT (Car 4)</b><br><span style="color:#94a3b8;">Plasma Octave Engine • $7,500</span></div>
+      <div><b>Plasma Phantom</b><br><span style="color:#94a3b8;">Plasma Octave Engine • $7,500</span></div>
       <button class="buy-btn" data-car="car4" data-cost="7500" style="background:#06b6d4;color:#0f172a;border:none;padding:6px 12px;border-radius:6px;font-weight:bold;cursor:pointer;">BUY</button>
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:rgba(30,41,59,0.8);border-radius:8px;margin-bottom:8px;">
-      <div><b>Quantum Hover RS (Car 5)</b><br><span style="color:#94a3b8;">Sci-Fi Turbine Synth • $9,000</span></div>
+      <div><b>Quantum Eclipse</b><br><span style="color:#94a3b8;">Sci-Fi Grav Turbine • $9,000</span></div>
       <button class="buy-btn" data-car="car5" data-cost="9000" style="background:#a855f7;color:#fff;border:none;padding:6px 12px;border-radius:6px;font-weight:bold;cursor:pointer;">BUY</button>
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:rgba(30,41,59,0.8);border-radius:8px;margin-bottom:8px;">
-      <div><b>Nova Hyperion X (Car 6)</b><br><span style="color:#94a3b8;">Cyberpunk Warp Sub-Bass • $12,000</span></div>
+      <div><b>Nova Hyperion</b><br><span style="color:#94a3b8;">Dark-Matter Sub-Bass • $12,000</span></div>
       <button class="buy-btn" data-car="car6" data-cost="12000" style="background:#f43f5e;color:#fff;border:none;padding:6px 12px;border-radius:6px;font-weight:bold;cursor:pointer;">BUY</button>
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:rgba(30,41,59,0.8);border-radius:8px;">
@@ -356,7 +552,7 @@ function renderGarageModal() {
 
 // --- CHEAT CODES MODAL ---
 const cheatModal = document.createElement('div');
-cheatModal.style.cssText = 'display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:440px;max-width:92vw;padding:22px;border-radius:16px;background:rgba(15,23,42,0.96);border:2px solid #00f0ff;color:#f8fafc;font:13px/1.55 monospace;z-index:1000;pointer-events:auto;';
+cheatModal.style.cssText = 'display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:480px;max-width:92vw;max-height:86vh;overflow-y:auto;padding:22px;border-radius:16px;background:rgba(15,23,42,0.96);border:2px solid #00f0ff;color:#f8fafc;font:13px/1.55 monospace;z-index:1000;pointer-events:auto;';
 cheatModal.innerHTML = `
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;color:#00f0ff;font-size:16px;font-weight:bold;">
     <span>CHEAT CODES (TYPE WHILE OPEN)</span>
@@ -364,17 +560,22 @@ cheatModal.innerHTML = `
   </div>
   <div><b>SHIP</b> — Spawn Giant Neon Vice Ship in South Ocean</div>
   <div><b>BEAST</b> — Spawn Beast Tank (Space=Shell, Shift+Space=Big Bullet)</div>
-  <div><b>LAMBO</b> / <b>HYPER</b> / <b>CAR2</b> / <b>CAR4</b> / <b>CAR5</b> / <b>CAR6</b> — Spawn Cars</div>
-  <div><b>PLANE</b> / <b>HELI</b> — Spawn Neon Vice Jet or Chopper</div>
-  <div><b>TRACK</b> / <b>AIRPORT</b> / <b>CARGO</b> / <b>BAY</b> / <b>HQ</b> — Teleport</div>
+  <div><b>LAMBO</b> — Spawn Lamborghini Aventador SVJ</div>
+  <div><b>APEX VIPER GT</b> — Spawn Apex Viper GT</div>
+  <div><b>CYBER VOLT X</b> — Spawn Cyber Volt X</div>
+  <div><b>PLASMA PHANTOM</b> — Spawn Plasma Phantom</div>
+  <div><b>QUANTUM ECLIPSE</b> — Spawn Quantum Eclipse</div>
+  <div><b>NOVA HYPERION</b> — Spawn Nova Hyperion</div>
+  <div><b>STARTERPLANE</b> / <b>FIGHTERJET</b> / <b>FIGHTERJET2</b> / <b>FIGHTERJET3</b> — Spawn 1500+ KM/H Planes</div>
+  <div><b>HELI</b> — Spawn Chopper • <b>TRACK</b> / <b>AIRPORT</b> / <b>CARGO</b> / <b>BAY</b> / <b>HQ</b></div>
   <div><b>GARAGE</b> — Open HQ Car Dealership Shop</div>
   <div><b>ROCKET</b> — Toggle Player Jetpack (Hold Space on foot)</div>
-  <div><b>TURBO</b> — 800 KM/H Overdrive on current car</div>
+  <div><b>TURBO</b> — 800 KM/H Overdrive on cars only</div>
   <div><b>MONEY</b> — Add +$10,000 Cash</div>
   <div><b>MOON</b> — Low Gravity • <b>GIANT</b>/<b>TINY</b> — Car Size</div>
   <div><b>SNOW</b> / <b>RAIN</b> — Toggle Weather • <b>FLIP</b> / <b>CLEAR</b> — Utility</div>
   <div id="cheat-typing" style="margin-top:10px;padding:6px 10px;border-radius:8px;background:rgba(0,240,255,0.12);color:#00f0ff;font-weight:bold;">TYPING: _</div>
-  <div style="margin-top:6px;color:#94a3b8;">[ESC] Close • [M] Missions • [B] HQ Garage • [E] Elevator/Mission • [L] World</div>
+  <div style="margin-top:6px;color:#94a3b8;">[ESC] Close • [SPACE] Force Brake • [M] Missions • [B] HQ Garage • [L] World</div>
 `;
 document.body.appendChild(cheatModal);
 
@@ -426,7 +627,7 @@ function showToast(msg) {
   toast.textContent = msg;
   toast.style.opacity = '1';
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.style.opacity = '0'; }, 2800);
+  toastTimer = setTimeout(() => { toast.style.opacity = '0'; }, 3000);
 }
 
 function isInZone(pos, zone) {
@@ -451,23 +652,25 @@ function startRaceMission() {
 
   const startTan = world.raceTrackCurve.getTangentAt(0).normalize();
   const startRight = new THREE.Vector3().crossVectors(startTan, upVec).normalize();
-  activeCar.root.position.copy(world.raceStartPos).addScaledVector(startRight, 9);
+  activeCar.root.position.copy(world.raceStartPos).addScaledVector(startRight, 12);
   activeCar.yaw = world.raceStartYaw;
   activeCar.speed = 0;
   camYaw = world.raceStartYaw;
 
   aiRacers.forEach((r) => scene.remove(r.mesh));
   aiRacers = [];
+
   const rivals = [
-    { brand: 'ferrari', lane: -9, speed: 74 },
-    { brand: 'bugatti', lane: -3, speed: 80 },
-    { brand: 'mclaren', lane:  3, speed: 77 }
+    { name: 'Cyber Volt X', modelUrl: './models/car3.glb', modelRotationY: 0, modelSize: 6.7, paintHex: 0x00f0ff, lane: -12, speed: 78 },
+    { name: 'Quantum Eclipse', modelUrl: './models/car5.glb', modelRotationY: 0, modelSize: 6.5, paintHex: 0xa855f7, lane: -4, speed: 85 },
+    { name: 'Nova Hyperion', modelUrl: './models/car6.glb', modelRotationY: Math.PI, modelSize: 6.8, paintHex: 0xff2a85, lane: 4, speed: 82 }
   ];
+
   rivals.forEach((cfg) => {
-    const mesh = createExoticRivalMesh(cfg.brand);
-    mesh.scale.setScalar(1.3);
+    const mesh = createGlbRivalMesh(cfg);
     const pt = world.raceTrackCurve.getPointAt(0);
     mesh.position.copy(pt).addScaledVector(startRight, cfg.lane);
+    mesh.position.y = 0.09;
     mesh.rotation.y = world.raceStartYaw;
     scene.add(mesh);
     aiRacers.push({ mesh, t: 0, lane: cfg.lane, speed: cfg.speed });
@@ -490,53 +693,59 @@ function stopRaceMission(msg) {
 }
 
 // --- MISSION 2: PLANE SKY RINGS ---
-function startPlaneMission() {
+function startPlaneMission(bayIdx = null) {
   stopRaceMission();
   stopDeliveryMission();
   stopIslandMission();
   planeMissionActive = true;
   ringsPassed = 0;
   world.resetPlaneRings();
+  if (world.setAirportTaxiTrail) {
+    world.setAirportTaxiTrail(true, bayIdx !== null && bayIdx !== undefined ? bayIdx : 3);
+  }
   missionHud.style.display = 'block';
   missionHud.textContent = 'SKY RINGS: 0 / 10';
-  showToast('MISSION 2 STARTED! FLY THROUGH ALL 10 WIDE SKY LOOPS!');
 }
 
-// --- MISSION 3: MULTI-FLOOR GARAGE PARKING ---
+// --- MISSION 3: 3-CAR AUTO DEPOT PARKING DELIVERY ---
 function startDeliveryMission() {
   if (!activeCar || activeCar.isAircraft || activeCar.isTank || activeCar.isWatercraft) {
-    // Auto-seat player into the nearest North Cargo car (defaults to center Lambo) if on foot!
-    const cargoCar = fleet.find((c) => c.isDeliveryStarter && c.name.includes('Lambo')) ||
-      fleet.find((c) => c.isDeliveryStarter);
+    const cargoCar = fleet.find((c) => c.isDeliveryStarter && !deliveredCars.has(c) && c.name.includes('Lamborghini')) ||
+      fleet.find((c) => c.isDeliveryStarter && !deliveredCars.has(c));
     if (cargoCar && isInZone(player.root.position, world.northCargoZone)) {
       enterFleetVehicle(cargoCar, false);
     } else {
-      showToast('ENTER A CAR FIRST TO START DELIVERY!');
+      showToast('ENTER A CAR AT NORTH AUTO DEPOT TO START DELIVERY!');
       return;
     }
   }
   stopRaceMission();
   stopIslandMission();
+  deliveredCars.clear();
   deliveryMissionActive = true;
   deliveryStage = 0;
+  deliveryPhase = 'drive';
   parkHoldTimer = 0;
-  world.setDeliveryStageMarker(0);
+  world.setDeliveryStageMarker(0, true);
   missionHud.style.display = 'block';
-  missionHud.textContent = 'STAGE 1/3: LEVEL 1 BAY';
+  missionHud.textContent = 'CAR 1/3: PARK AT EMERALD LEVEL 1';
   audio.playDoorChime();
-  showToast('FOLLOW THE TRAIL INTO EMERALD GRAND PARKING (LEVEL 1)!');
+  showToast('FOLLOW THE TRAIL & PARK THE CAR IN EMERALD GRAND PARKING (LEVEL 1)!');
 }
 
 function stopDeliveryMission(msg) {
   deliveryMissionActive = false;
   deliveryStage = 0;
+  deliveryPhase = 'drive';
   parkHoldTimer = 0;
+  deliveredCars.clear();
   world.setDeliveryStageMarker(-1);
+  setDeliveryBanner(false);
   if (!raceMissionActive && !planeMissionActive && !islandMissionActive) missionHud.style.display = 'none';
   if (msg) showToast(msg);
 }
 
-// --- MISSION 4: SOUTH ISLAND PACKAGE DELIVERY (WITH 5s UNLOAD WAIT) ---
+// --- MISSION 4: SOUTH ISLAND PARCEL DELIVERY ---
 function startIslandMission() {
   stopRaceMission();
   stopDeliveryMission();
@@ -547,7 +756,7 @@ function startIslandMission() {
   missionHud.style.display = 'block';
   missionHud.textContent = `ISLAND 1/5: ${south.islands[0].name}`;
   audio.playDoorChime();
-  showToast('MISSION 4 STARTED! HOLD 5s AT EACH ISLAND TO DELIVER!');
+  showToast('MISSION 4 STARTED! FOLLOW THE MAP & STOP AT EACH ISLAND TO DROP PACKAGE!');
 }
 
 function stopIslandMission(msg) {
@@ -555,6 +764,7 @@ function stopIslandMission(msg) {
   islandStage = 0;
   islandHoldTimer = 0;
   south.setIslandTarget(-1);
+  setDeliveryBanner(false);
   if (!raceMissionActive && !planeMissionActive && !deliveryMissionActive) missionHud.style.display = 'none';
   if (msg) showToast(msg);
 }
@@ -565,6 +775,8 @@ let camPitch = 0.20;
 let currentCamDist = 10.0;
 let mouseIdleTimer = 0;
 const camPivot = new THREE.Vector3();
+const smoothCamPivot = new THREE.Vector3();
+let camPivotInitialized = false;
 const camTargetPos = new THREE.Vector3();
 const camLookAt = new THREE.Vector3();
 
@@ -579,18 +791,19 @@ window.addEventListener('keydown', (e) => {
 
   if (isHelpOpen()) {
     if (e.code === 'Escape') { closeModals(); return; }
+    if (e.code === 'Space') { e.preventDefault(); return; }
     if (e.code === 'Backspace') {
       cheatBuffer = cheatBuffer.slice(0, -1);
       cheatTypingEl.textContent = `TYPING: ${cheatBuffer || '_'}`;
       return;
     }
     if (e.key && /^[a-zA-Z0-9]$/.test(e.key) && !e.repeat) {
-      cheatBuffer = (cheatBuffer + e.key.toUpperCase()).slice(-10);
+      cheatBuffer = (cheatBuffer + e.key.toUpperCase()).slice(-24);
       cheatTypingEl.textContent = `TYPING: ${cheatBuffer}`;
 
       const pos = activeCar ? activeCar.root.position : player.root.position;
-      const frontX = pos.x + Math.sin(camYaw) * 8;
-      const frontZ = pos.z + Math.cos(camYaw) * 8;
+      const frontX = pos.x + Math.sin(camYaw) * 14;
+      const frontZ = pos.z + Math.cos(camYaw) * 14;
       let matched = true;
 
       if (cheatBuffer.endsWith('SHIP')) {
@@ -604,38 +817,48 @@ window.addEventListener('keydown', (e) => {
       } else if (cheatBuffer.endsWith('LAMBO')) {
         spawnCarByType('lambo', frontX, frontZ, camYaw);
         showToast('CHEAT: LAMBORGHINI AVENTADOR SVJ SPAWNED!');
-      } else if (cheatBuffer.endsWith('HYPER')) {
-        spawnCarByType('hyper', frontX, frontZ, camYaw);
-        showToast('CHEAT: CYBER HYPERCAR SPAWNED!');
-      } else if (cheatBuffer.endsWith('CAR2')) {
+      } else if (cheatBuffer.endsWith('APEXVIPERGT')) {
         spawnCarByType('car2', frontX, frontZ, camYaw);
-        showToast('CHEAT: SUPERCAR #2 SPAWNED!');
-      } else if (cheatBuffer.endsWith('CAR4')) {
+        showToast('CHEAT: APEX VIPER GT SPAWNED!');
+      } else if (cheatBuffer.endsWith('CYBERVOLTX')) {
+        spawnCarByType('hyper', frontX, frontZ, camYaw);
+        showToast('CHEAT: CYBER VOLT X SPAWNED!');
+      } else if (cheatBuffer.endsWith('PLASMAPHANTOM')) {
         spawnCarByType('car4', frontX, frontZ, camYaw);
-        showToast('CHEAT: PLASMA PHANTOM GT (CAR 4) SPAWNED!');
-      } else if (cheatBuffer.endsWith('CAR5')) {
+        showToast('CHEAT: PLASMA PHANTOM SPAWNED!');
+      } else if (cheatBuffer.endsWith('QUANTUMECLIPSE')) {
         spawnCarByType('car5', frontX, frontZ, camYaw);
-        showToast('CHEAT: QUANTUM HOVER RS (CAR 5) SPAWNED!');
-      } else if (cheatBuffer.endsWith('CAR6')) {
+        showToast('CHEAT: QUANTUM ECLIPSE SPAWNED!');
+      } else if (cheatBuffer.endsWith('NOVAHYPERION')) {
         spawnCarByType('car6', frontX, frontZ, camYaw);
-        showToast('CHEAT: NOVA HYPERION X (CAR 6) SPAWNED!');
+        showToast('CHEAT: NOVA HYPERION SPAWNED!');
+      } else if (cheatBuffer.endsWith('STARTERPLANE')) {
+        fleet.push(new Aircraft(scene, { x: frontX, z: frontZ, yaw: camYaw, type: 'plane', name: 'Starter Prop Plane', modelUrl: './models/starterplane.glb', modelSize: 23.0, modelRotationY: 0, exhaustSpread: 0.90, exhaustHeightRatio: 0.34, soundProfile: 'prop_plane', maxSpeed: 315, boostSpeed: 380 }));
+        showToast('CHEAT: STARTER PROP PLANE SPAWNED (1500+ KM/H)!');
+      } else if (cheatBuffer.endsWith('FIGHTERJET3')) {
+        fleet.push(new Aircraft(scene, { x: frontX, z: frontZ, yaw: camYaw, type: 'plane', name: 'Apex Stealth Jet', modelUrl: './models/fighterjet3.glb', modelSize: 32.0, modelRotationY: Math.PI / 2, exhaustSpread: 1.15, exhaustHeightRatio: 0.32, soundProfile: 'stealth_jet', maxSpeed: 410, boostSpeed: 480 }));
+        showToast('CHEAT: APEX STEALTH JET SPAWNED (1960+ KM/H)!');
+      } else if (cheatBuffer.endsWith('FIGHTERJET2')) {
+        fleet.push(new Aircraft(scene, { x: frontX, z: frontZ, yaw: camYaw, type: 'plane', name: 'Valkyrie Jet Mk-II', modelUrl: './models/fighterjet2.glb', modelSize: 30.0, modelRotationY: Math.PI, exhaustSpread: 1.00, exhaustHeightRatio: 0.34, soundProfile: 'valkyrie_jet', maxSpeed: 375, boostSpeed: 445 }));
+        showToast('CHEAT: VALKYRIE JET MK-II SPAWNED (1800+ KM/H)!');
+      } else if (cheatBuffer.endsWith('FIGHTERJET') || cheatBuffer.endsWith('PLANE')) {
+        fleet.push(new Aircraft(scene, { x: frontX, z: frontZ, yaw: camYaw, type: 'plane', name: 'Raptor Fighter Jet', modelUrl: './models/fighterjet.glb', modelSize: 28.0, modelRotationY: 0, exhaustSpread: 1.05, exhaustHeightRatio: 0.34, soundProfile: 'jet', maxSpeed: 345, boostSpeed: 415 }));
+        showToast('CHEAT: RAPTOR FIGHTER JET SPAWNED (1650+ KM/H)!');
       } else if (cheatBuffer.endsWith('TRACK')) {
-        pos.set(world.raceStartPos.x + 8, 0.09, world.raceStartPos.z + 18);
-        showToast('AT RACETRACK! ENTER THE RACE CAR [F] OR PRESS [E]');
+        const gp = world.raceGaragePos || new THREE.Vector3(-516, 0.16, 78);
+        pos.set(gp.x - 16, 0.09, gp.z);
+        showToast('AT GRAND PRIX PADDOCK GARAGE! ENTER RACE CAR [F]');
       } else if (cheatBuffer.endsWith('CARGO')) {
-        pos.set(world.northStartPos.x, 0.09, world.northStartPos.z + 14);
-        showToast('AT NORTH CARGO HUB! PRESS [E] ANYWHERE TO START DELIVERY');
+        pos.set(world.northStartPos.x, 0.09, world.northStartPos.z - 12);
+        showToast('AT NORTH AUTO DEPOT! ENTER A CAR [F] OR PRESS [E] TO START');
       } else if (cheatBuffer.endsWith('BAY')) {
         pos.set(22, 0.25, 610);
         showToast('AT SOUTH PIER! BOARD STEAMER [F] OR TYPE SHIP');
       } else if (cheatBuffer.endsWith('GARAGE')) {
         openGarage();
       } else if (cheatBuffer.endsWith('AIRPORT')) {
-        pos.set(640, 0.09, 120);
-        showToast('CHEAT: TELEPORTED TO AIRPORT RUNWAY');
-      } else if (cheatBuffer.endsWith('PLANE')) {
-        fleet.push(new Aircraft(scene, { x: frontX, z: frontZ, yaw: camYaw, type: 'plane' }));
-        showToast('CHEAT: NEON VICE JET SPAWNED! PRESS [F] TO FLY');
+        pos.set(604, 0.09, -165);
+        showToast('AT AIRPORT HANGARS! BOARD ANY PLANE [F]');
       } else if (cheatBuffer.endsWith('HELI')) {
         fleet.push(new Aircraft(scene, { x: frontX, z: frontZ, yaw: camYaw, type: 'heli' }));
         showToast('CHEAT: NEON VICE CHOPPER SPAWNED! PRESS [F] TO FLY');
@@ -646,14 +869,18 @@ window.addEventListener('keydown', (e) => {
           if (c.isMesh) c.castShadow = false;
         });
         showToast(jetpackEnabled ? 'CHEAT: ROCKET JETPACK ON (HOLD SPACE)' : 'CHEAT: ROCKET JETPACK OFF');
-      } else if (cheatBuffer.endsWith('TURBO') && activeCar && !activeCar.isTank) {
-        activeCar.maxSpeed = 165; activeCar.boostSpeed = 165;
-        showToast('CHEAT: 800 KM/H TURBO OVERDRIVE!');
+      } else if (cheatBuffer.endsWith('TURBO') && activeCar) {
+        if (activeCar.isAircraft || activeCar.isTank || activeCar.isWatercraft) {
+          showToast('TURBO CHEAT ONLY APPLIES TO CARS!');
+        } else {
+          activeCar.maxSpeed = 165; activeCar.boostSpeed = 165;
+          showToast('CHEAT: 800 KM/H TURBO OVERDRIVE!');
+        }
       } else if (cheatBuffer.endsWith('MONEY')) {
         addCash(10000);
         showToast(`CHEAT: +$10,000 (TOTAL: $${cash.toLocaleString()})`);
       } else if (cheatBuffer.endsWith('MOON')) {
-        player.gravity = player.gravity < 15 ? 26 : 9;
+        player.gravity = player.gravity < 15 ? 22 : 9;
         showToast(player.gravity < 15 ? 'CHEAT: MOON GRAVITY ON' : 'CHEAT: NORMAL GRAVITY');
       } else if (cheatBuffer.endsWith('GIANT') && activeCar) {
         activeCar.root.scale.setScalar(1.8);
@@ -711,24 +938,35 @@ window.addEventListener('keydown', (e) => {
 
   if (e.code === 'KeyE' && !e.repeat) {
     const pos = activeCar ? activeCar.root.position : player.root.position;
+
+    if (deliveryMissionActive && deliveryPhase === 'pickup' && !isInZone(pos, world.northCargoZone)) {
+      if (activeCar) toggleVehicle();
+      player.root.position.set(0, 0.16, -504);
+      player.yaw = Math.PI;
+      camYaw = Math.PI;
+      audio.playDoorChime();
+      const destLabel = deliveryStage === 1 ? 'AIRPORT SKY-DECK (LEVEL 2)' : 'MAGENTA VIP TOWER (LEVEL 3)';
+      showToast(`PICK A FRESH CAR [F] AT NORTH AUTO DEPOT & DELIVER TO ${destLabel}!`);
+      return;
+    }
+
     if (!activeCar && world.rooftopHelipads) {
       for (const hp of world.rooftopHelipads) {
         if (player.root.position.distanceTo(hp.elevPos) < 5.5) {
           player.root.position.set(hp.roofPos.x + 4, hp.roofPos.y, hp.roofPos.z + 3);
-          playerFallVel = 0;
+          player.vy = 0;
           audio.playDoorChime();
           showToast(`ROOFTOP HELIPAD: ${hp.name} — PRESS [F] TO STEAL CHOPPER`);
           return;
         }
       }
     }
-    // Anywhere inside North Cargo Hub triggers Mission 3 (on foot or in a car!)
     if (!deliveryMissionActive && isInZone(pos, world.northCargoZone)) {
       startDeliveryMission();
       return;
     }
     if (activeCar && !activeCar.isAircraft && !activeCar.isTank && !activeCar.isWatercraft) {
-      if (!raceMissionActive && activeCar.root.position.distanceTo(world.raceStartPos) < 42) {
+      if (!raceMissionActive && activeCar.root.position.distanceTo(world.raceStartPos) < 46) {
         startRaceMission();
         return;
       }
@@ -738,6 +976,7 @@ window.addEventListener('keydown', (e) => {
   if ((e.code === 'KeyL' || e.key.toLowerCase() === 'l') && !e.repeat) {
     player.root.traverse((c) => { if (c.isMesh) c.castShadow = false; });
     worldBadge.textContent = `WORLD: ${world.cycleTheme()} [L]`;
+    if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = true;
     return;
   }
   if (e.code === 'KeyF' && !e.repeat) toggleVehicle();
@@ -792,7 +1031,9 @@ function findNearestVehicle() {
   let best = null;
   let bestDist = Infinity;
   for (const car of fleet) {
-    const limit = car.isWatercraft && car.type === 'ship' ? 28 : car.isWatercraft ? 18 : 8.5;
+    const limit = car.isWatercraft && car.type === 'ship' ? 28
+      : car.isWatercraft ? 18
+        : car.isAircraft && car.type === 'plane' ? 22.0 : 8.5;
     const d = player.root.position.distanceTo(car.root.position);
     if (d < limit && d < bestDist) {
       bestDist = d;
@@ -809,7 +1050,6 @@ function findNearestVehicle() {
       }
     }
   }
-  // Stealable parked cars inside all multi-floor parking garages!
   if (world.parkedCars) {
     for (const pc of world.parkedCars) {
       if (pc.isStolen) continue;
@@ -837,11 +1077,28 @@ function enterFleetVehicle(veh, autoTriggerMission = true) {
   ui.speedo.classList.remove('hidden');
   ui.prompt.classList.add('hidden');
 
+  if (
+    deliveryMissionActive &&
+    deliveryPhase === 'pickup' &&
+    !activeCar.isAircraft &&
+    !activeCar.isTank &&
+    !activeCar.isWatercraft &&
+    !deliveredCars.has(activeCar)
+  ) {
+    deliveryPhase = 'drive';
+    parkHoldTimer = 0;
+    const fromCargo = isInZone(activeCar.root.position, world.northCargoZone);
+    world.setDeliveryStageMarker(deliveryStage, fromCargo);
+    const stageName = world.deliveryStages[deliveryStage].name;
+    showToast(`CAR ${deliveryStage + 1}/3 READY! FOLLOW TRAIL & PARK AT ${stageName}!`);
+    return;
+  }
+
   if (!autoTriggerMission) return;
   if (activeCar.isAircraft && activeCar.type === 'plane') {
-    startPlaneMission();
+    startPlaneMission(activeCar.hangarBayIndex);
   } else if (activeCar.isRaceStarter && !raceMissionActive) {
-    startRaceMission();
+    showToast('DRIVE OUT TO THE START ARCH & PRESS [E] TO RACE!');
   } else if (activeCar.isDeliveryStarter && !deliveryMissionActive) {
     startDeliveryMission();
   } else if (activeCar.isWatercraft && !islandMissionActive) {
@@ -851,7 +1108,8 @@ function enterFleetVehicle(veh, autoTriggerMission = true) {
 
 function toggleVehicle() {
   if (activeCar) {
-    const exitOffset = activeCar.isWatercraft && activeCar.type === 'ship' ? 12 : 3.6;
+    const exitOffset = activeCar.isWatercraft && activeCar.type === 'ship' ? 12
+      : activeCar.isAircraft && activeCar.type === 'plane' ? 12.5 : 3.6;
     const yOut = Math.max(0.09, activeCar.root.position.y);
     const tryPos = new THREE.Vector3(
       activeCar.root.position.x + Math.cos(activeCar.yaw) * exitOffset,
@@ -859,7 +1117,6 @@ function toggleVehicle() {
       activeCar.root.position.z - Math.sin(activeCar.yaw) * exitOffset
     );
 
-    // Exiting a boat near an island dock or South Pier dock snaps you smoothly onto the walkable dock!
     if (activeCar.isWatercraft) {
       let landedOnDock = false;
       if (Math.hypot(activeCar.root.position.x - 24, activeCar.root.position.z - 610) < 22) {
@@ -901,7 +1158,6 @@ function toggleVehicle() {
       }
     }
 
-    // Save stolen cars permanently if parked inside the Grand HQ Compound!
     if (activeCar.sourceTraffic && isInZone(activeCar.root.position, world.hqZone)) {
       if (!activeCar.savedInHQ) {
         activeCar.savedInHQ = true;
@@ -910,14 +1166,16 @@ function toggleVehicle() {
     }
 
     player.root.position.copy(tryPos);
-    playerFallVel = 0;
+    player.vy = 0;
     player.setVisible(true);
     activeCar.abandonedTimer = 0;
 
     if (activeCar.isAircraft && activeCar.type === 'plane') {
       planeMissionActive = false;
       world.setPlaneRingsVisible(false);
+      if (world.setAirportTaxiTrail) world.setAirportTaxiTrail(false);
       missionHud.style.display = 'none';
+      setDeliveryBanner(false);
     }
 
     activeCar = null;
@@ -932,13 +1190,14 @@ function toggleVehicle() {
     if (near.type === 'traffic') {
       const tc = near.target;
       tc.isStolen = true;
+      tc.returningToPath = false;
       scene.remove(tc.mesh);
       const stolen = spawnCarByType(
         tc.carType || 'car4',
         tc.mesh.position.x,
         tc.mesh.position.z,
         tc.mesh.rotation.y,
-        { name: tc.name, sourceTraffic: tc }
+        { name: tc.name, sourceTraffic: tc, customPaintHex: tc.paintHex }
       );
       enterFleetVehicle(stolen, false);
     } else if (near.type === 'parked') {
@@ -949,7 +1208,7 @@ function toggleVehicle() {
         pc.x,
         pc.z,
         pc.rotY,
-        { name: pc.name }
+        { name: pc.name, customPaintHex: pc.colorHex }
       );
       stolen.root.position.y = pc.y + 0.09;
       enterFleetVehicle(stolen, false);
@@ -960,13 +1219,12 @@ function toggleVehicle() {
   }
 }
 
-// --- HEADING-UP ROTATING TACTICAL RADAR MINIMAP (Always points in player's walking/driving direction!) ---
-function drawMinimap(focusPos, focusYaw) {
+// --- CLEAN GTA-STYLE TACTICAL MINIMAP ---
+function drawMinimap(focusPos, focusYaw, nowSec) {
   const w = ui.minimap.width;
   const h = ui.minimap.height;
-  const r = Math.min(w, h) / 2 - 3;
-  const scale = 0.23;
-  const cullDist = r / scale + 80;
+  const r = Math.min(w, h) / 2 - 4;
+  const scale = 0.21;
   const mapRot = focusYaw - Math.PI;
   const cosR = Math.cos(mapRot);
   const sinR = Math.sin(mapRot);
@@ -978,47 +1236,53 @@ function drawMinimap(focusPos, focusYaw) {
   mctx.arc(w / 2, h / 2, r, 0, Math.PI * 2);
   mctx.clip();
 
-  mctx.fillStyle = '#073352';
+  const oceanGrad = mctx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, r);
+  oceanGrad.addColorStop(0, '#0a2540');
+  oceanGrad.addColorStop(1, '#051526');
+  mctx.fillStyle = oceanGrad;
   mctx.fillRect(0, 0, w, h);
 
   mctx.translate(w / 2, h / 2);
 
-  // Rotate world map layer so forward facing direction ALWAYS points straight UP
   mctx.save();
   mctx.rotate(mapRot);
 
-  mctx.fillStyle = '#0b1224';
   const landZones = [
-    [-446, -446, 892, 962],
-    [-1302, -480, 820, 960],
-    [482, -195, 280, 390],
-    [-90, -592, 180, 130],
-    [-14, 512, 28, 134],
-    [-484, -14, 42, 28],
-    [444, -14, 42, 28],
-    [-14, -464, 28, 22]
+    [-446, -446, 892, 962, '#162033'],
+    [-1302, -480, 820, 960, '#141c2e'],
+    [482, -380, 540, 760, '#142230'],
+    [-210, -742, 420, 280, '#182438'],
+    [-14, 512, 28, 134, '#1b283c'],
+    [-484, -14, 42, 28, '#1b283c'],
+    [444, -14, 50, 28, '#1b283c'],
+    [-14, -464, 28, 22, '#1b283c']
   ];
-  for (const [lx, lz, lw, lh] of landZones) {
+  for (const [lx, lz, lw, lh, col] of landZones) {
+    mctx.fillStyle = col;
     mctx.fillRect((lx - focusPos.x) * scale, (lz - focusPos.z) * scale, lw * scale, lh * scale);
+    mctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+    mctx.lineWidth = 1;
+    mctx.strokeRect((lx - focusPos.x) * scale, (lz - focusPos.z) * scale, lw * scale, lh * scale);
   }
 
   if (south.islands) {
     for (const isl of south.islands) {
       const ix = (isl.center.x - focusPos.x) * scale;
       const iz = (isl.center.z - focusPos.z) * scale;
-      if (Math.hypot(ix, iz) > r + 25) continue;
-      mctx.fillStyle = '#fde68a';
+      if (Math.hypot(ix, iz) > r + 24) continue;
+      mctx.fillStyle = '#334155';
       mctx.beginPath(); mctx.arc(ix, iz, isl.radius * scale, 0, Math.PI * 2); mctx.fill();
-      mctx.fillStyle = '#16a34a';
-      mctx.beginPath(); mctx.arc(ix, iz, isl.radius * 0.72 * scale, 0, Math.PI * 2); mctx.fill();
+      mctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+      mctx.lineWidth = 1;
+      mctx.stroke();
     }
   }
 
   const gridLimit = 8 * world.blockStep;
   if (world.roadNetwork) {
     for (const rd of world.roadNetwork) {
-      mctx.strokeStyle = rd.isBlvd ? 'rgba(226, 232, 240, 0.42)' : 'rgba(148, 163, 184, 0.24)';
-      mctx.lineWidth = rd.width * scale;
+      mctx.strokeStyle = rd.isBlvd ? 'rgba(226, 232, 240, 0.50)' : 'rgba(148, 163, 184, 0.18)';
+      mctx.lineWidth = rd.isBlvd ? Math.max(2.6, rd.width * scale) : Math.max(1.2, rd.width * scale * 0.75);
       mctx.beginPath();
       if (rd.axis === 'z') {
         const rx = (rd.coord - focusPos.x) * scale;
@@ -1035,61 +1299,69 @@ function drawMinimap(focusPos, focusYaw) {
     }
   }
 
-  mctx.strokeStyle = 'rgba(226, 232, 240, 0.48)';
-  mctx.lineWidth = 24 * scale;
+  mctx.strokeStyle = 'rgba(226, 232, 240, 0.55)';
+  mctx.lineWidth = 22 * scale;
   mctx.beginPath();
   mctx.moveTo((444 - focusPos.x) * scale, (0 - focusPos.z) * scale);
-  mctx.lineTo((564 - focusPos.x) * scale, (0 - focusPos.z) * scale);
+  mctx.lineTo((675 - focusPos.x) * scale, (0 - focusPos.z) * scale);
   mctx.moveTo((-444 - focusPos.x) * scale, (0 - focusPos.z) * scale);
   mctx.lineTo((-564 - focusPos.x) * scale, (0 - focusPos.z) * scale);
   mctx.moveTo((0 - focusPos.x) * scale, (-444 - focusPos.z) * scale);
-  mctx.lineTo((0 - focusPos.x) * scale, (-496 - focusPos.z) * scale);
+  mctx.lineTo((0 - focusPos.x) * scale, (-524 - focusPos.z) * scale);
   mctx.moveTo((0 - focusPos.x) * scale, (444 - focusPos.z) * scale);
   mctx.lineTo((0 - focusPos.x) * scale, (642 - focusPos.z) * scale);
   mctx.stroke();
 
-  mctx.fillStyle = '#1e293b';
-  for (const b of world.colliders) {
-    if (b.minY !== undefined && b.minY > 2) continue;
-    if (Math.abs(b.minX - focusPos.x) > cullDist || Math.abs(b.minZ - focusPos.z) > cullDist) continue;
-    if (b.shape === 'circle') {
+  mctx.fillStyle = 'rgba(250, 204, 21, 0.35)';
+  mctx.fillRect((675 - focusPos.x) * scale, (-335 - focusPos.z) * scale, 64 * scale, 670 * scale);
+  mctx.fillStyle = 'rgba(34, 197, 94, 0.42)';
+  mctx.fillRect((883 - focusPos.x) * scale, (-335 - focusPos.z) * scale, 54 * scale, 670 * scale);
+
+  if (activeCar && activeCar.isAircraft && activeCar.type === 'plane' && activeCar.root.position.y < 2.5 && world.getAirportTaxiWaypoints) {
+    const twps = world.getAirportTaxiWaypoints();
+    if (twps && twps.length >= 2) {
+      mctx.strokeStyle = '#facc15';
+      mctx.lineWidth = 3.2;
       mctx.beginPath();
-      mctx.arc((b.cx - focusPos.x) * scale, (b.cz - focusPos.z) * scale, b.r * scale, 0, Math.PI * 2);
-      mctx.fill();
-    } else {
-      mctx.fillRect((b.minX - focusPos.x) * scale, (b.minZ - focusPos.z) * scale, (b.maxX - b.minX) * scale, (b.maxZ - b.minZ) * scale);
+      twps.forEach((pt, idx) => {
+        const px = (pt.x - focusPos.x) * scale;
+        const pz = (pt.z - focusPos.z) * scale;
+        if (idx === 0) mctx.moveTo(px, pz);
+        else mctx.lineTo(px, pz);
+      });
+      mctx.stroke();
     }
   }
 
-  if (world.mapStructures) {
-    for (const s of world.mapStructures) {
-      const sx = (s.minX - focusPos.x) * scale;
-      const sz = (s.minZ - focusPos.z) * scale;
-      const sw = Math.max(4, (s.maxX - s.minX) * scale);
-      const sh = Math.max(4, (s.maxZ - s.minZ) * scale);
-      mctx.fillStyle = s.color;
-      mctx.fillRect(sx, sz, sw, sh);
-      mctx.strokeStyle = '#ffffff';
-      mctx.lineWidth = 1;
-      mctx.strokeRect(sx, sz, sw, sh);
+  if (world.raceTrackCurve) {
+    mctx.strokeStyle = 'rgba(255, 42, 133, 0.72)';
+    mctx.lineWidth = 3.2;
+    mctx.beginPath();
+    for (let i = 0; i <= 48; i++) {
+      const pt = world.raceTrackCurve.getPointAt((i % 48) / 48);
+      const px = (pt.x - focusPos.x) * scale;
+      const pz = (pt.z - focusPos.z) * scale;
+      if (i === 0) mctx.moveTo(px, pz);
+      else mctx.lineTo(px, pz);
     }
+    mctx.closePath();
+    mctx.stroke();
   }
 
-  if (world.rooftopHelipads) {
-    mctx.fillStyle = '#00f0ff';
-    for (const hp of world.rooftopHelipads) {
-      const hx = (hp.roofPos.x - focusPos.x) * scale;
-      const hz = (hp.roofPos.z - focusPos.z) * scale;
-      if (Math.hypot(hx, hz) > r + 10) continue;
-      mctx.beginPath(); mctx.arc(hx, hz, 3, 0, Math.PI * 2); mctx.fill();
-    }
-  }
+  const hqX = (13 - focusPos.x) * scale;
+  const hqZ = (13 - focusPos.z) * scale;
+  const hqS = 86 * scale;
+  mctx.fillStyle = 'rgba(0, 240, 255, 0.24)';
+  mctx.fillRect(hqX, hqZ, hqS, hqS);
+  mctx.strokeStyle = '#00f0ff';
+  mctx.lineWidth = 1.6;
+  mctx.strokeRect(hqX, hqZ, hqS, hqS);
 
-  if (deliveryMissionActive) {
+  if (deliveryMissionActive && deliveryPhase === 'drive') {
     const wps = world.getDeliveryWaypoints();
     if (wps && wps.length >= 2) {
-      mctx.strokeStyle = '#00f0ff';
-      mctx.lineWidth = 2.6;
+      mctx.strokeStyle = '#22c55e';
+      mctx.lineWidth = 2.8;
       mctx.beginPath();
       wps.forEach((pt, idx) => {
         const px = (pt.x - focusPos.x) * scale;
@@ -1101,9 +1373,9 @@ function drawMinimap(focusPos, focusYaw) {
     }
   }
 
-  mctx.restore(); // End rotated world layer; draw upright icons, compass & player arrow on top!
+  mctx.restore();
 
-  function projectRotated(wx, wz, maxClamp = r - 12) {
+  function projectRotated(wx, wz, maxClamp = r - 14) {
     const dx = (wx - focusPos.x) * scale;
     const dz = (wz - focusPos.z) * scale;
     let rx = dx * cosR - dz * sinR;
@@ -1113,74 +1385,127 @@ function drawMinimap(focusPos, focusYaw) {
     return [rx, rz];
   }
 
-  mctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+  mctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
   mctx.lineWidth = 1;
-  mctx.beginPath(); mctx.arc(0, 0, r * 0.55, 0, Math.PI * 2); mctx.stroke();
+  mctx.beginPath(); mctx.arc(0, 0, r * 0.56, 0, Math.PI * 2); mctx.stroke();
+
+  {
+    const [hx, hz] = projectRotated(56, 56, r - 15);
+    mctx.fillStyle = '#0f172a';
+    mctx.beginPath(); mctx.arc(hx, hz, 8.5, 0, Math.PI * 2); mctx.fill();
+    mctx.strokeStyle = '#00f0ff';
+    mctx.lineWidth = 1.8;
+    mctx.stroke();
+    mctx.fillStyle = '#00f0ff';
+    mctx.font = 'bold 8px monospace';
+    mctx.textAlign = 'center';
+    mctx.fillText('HQ', hx, hz + 3);
+  }
+
+  const cleanZones = [
+    { label: 'CRG', x: 0, z: -560, color: '#f97316' },
+    { label: 'AIR', x: 750, z: 0, color: '#22c55e' },
+    { label: 'TRK', x: -595, z: 160, color: '#ff2a85' },
+    { label: 'BAY', x: 0, z: 580, color: '#38bdf8' }
+  ];
+  mctx.font = 'bold 7.5px monospace';
+  mctx.textAlign = 'center';
+  for (const zm of cleanZones) {
+    const [lx, lz] = projectRotated(zm.x, zm.z, r - 15);
+    mctx.fillStyle = zm.color;
+    mctx.beginPath(); mctx.arc(lx, lz, 3.0, 0, Math.PI * 2); mctx.fill();
+    mctx.fillText(zm.label, lx, lz - 5);
+  }
+
+  const pulseR = 7 + Math.sin(nowSec * 6) * 3.0;
 
   if (deliveryMissionActive) {
-    const target = world.deliveryStages[deliveryStage]?.pos;
+    const isPickup = deliveryPhase === 'pickup';
+    const target = isPickup
+      ? { x: 0, z: -522 }
+      : world.deliveryStages[deliveryStage]?.pos;
     if (target) {
-      const [dx, dz] = projectRotated(target.x, target.z, r - 10);
-      mctx.fillStyle = '#22c55e';
-      mctx.beginPath(); mctx.arc(dx, dz, 4.5, 0, Math.PI * 2); mctx.fill();
-      mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 1.5; mctx.stroke();
+      const [dx, dz] = projectRotated(target.x, target.z, r - 14);
+      const col = isPickup ? '#f97316' : '#22c55e';
+      mctx.save();
+      mctx.setLineDash([4, 4]);
+      mctx.strokeStyle = col;
+      mctx.lineWidth = 1.6;
+      mctx.beginPath(); mctx.moveTo(0, 0); mctx.lineTo(dx, dz); mctx.stroke();
+      mctx.restore();
+
+      mctx.strokeStyle = col;
+      mctx.lineWidth = 2;
+      mctx.beginPath(); mctx.arc(dx, dz, pulseR, 0, Math.PI * 2); mctx.stroke();
+
+      mctx.fillStyle = col;
+      mctx.beginPath(); mctx.arc(dx, dz, 4.8, 0, Math.PI * 2); mctx.fill();
+      mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 1.3; mctx.stroke();
+
+      mctx.fillStyle = '#ffffff';
+      mctx.font = 'bold 8px monospace';
+      mctx.textAlign = 'center';
+      mctx.fillText(isPickup ? 'CAR' : 'PARK', dx, dz - 8);
     }
   }
 
   if (islandMissionActive) {
     const targetIsl = south.islands[islandStage]?.dockPos;
     if (targetIsl) {
-      const [ix, iz] = projectRotated(targetIsl.x, targetIsl.z, r - 10);
-      mctx.fillStyle = '#38bdf8';
+      const [ix, iz] = projectRotated(targetIsl.x, targetIsl.z, r - 14);
+      mctx.save();
+      mctx.setLineDash([4, 4]);
+      mctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
+      mctx.lineWidth = 1.8;
+      mctx.beginPath(); mctx.moveTo(0, 0); mctx.lineTo(ix, iz); mctx.stroke();
+      mctx.restore();
+
+      mctx.strokeStyle = '#facc15';
+      mctx.lineWidth = 2.2;
+      mctx.beginPath(); mctx.arc(ix, iz, pulseR, 0, Math.PI * 2); mctx.stroke();
+
+      mctx.fillStyle = '#facc15';
       mctx.beginPath(); mctx.arc(ix, iz, 5, 0, Math.PI * 2); mctx.fill();
-      mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 1.5; mctx.stroke();
+      mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 1.4; mctx.stroke();
+
+      mctx.fillStyle = '#fef08a';
+      mctx.font = 'bold 8px monospace';
+      mctx.textAlign = 'center';
+      mctx.fillText('DROP', ix, iz - 8);
     }
   }
 
   if (planeMissionActive && activeCar && activeCar.type === 'plane') {
     for (const ring of world.planeRings) {
       if (ring.passed) continue;
-      const [rx, rz] = projectRotated(ring.pos.x, ring.pos.z, r - 10);
+      const [rx, rz] = projectRotated(ring.pos.x, ring.pos.z, r - 12);
       mctx.fillStyle = '#ffbe0b';
-      mctx.beginPath(); mctx.arc(rx, rz, 4, 0, Math.PI * 2); mctx.fill();
+      mctx.beginPath(); mctx.arc(rx, rz, 3.8, 0, Math.PI * 2); mctx.fill();
     }
   }
 
-  if (world.landmarks) {
-    mctx.font = 'bold 8px monospace';
-    mctx.textAlign = 'center';
-    for (const lm of world.landmarks) {
-      const [lx, lz] = projectRotated(lm.x, lm.z, r - 14);
-      mctx.fillStyle = lm.color;
-      mctx.beginPath(); mctx.arc(lx, lz, 3.2, 0, Math.PI * 2); mctx.fill();
-      mctx.fillText(lm.label, lx, lz - 5);
-    }
-  }
-
-  // Rotating North Compass Marker on Rim
   const nx = sinR * (r - 9);
   const ny = -cosR * (r - 9);
   mctx.fillStyle = '#ef4444';
-  mctx.beginPath(); mctx.arc(nx, ny, 7, 0, Math.PI * 2); mctx.fill();
+  mctx.beginPath(); mctx.arc(nx, ny, 6.5, 0, Math.PI * 2); mctx.fill();
   mctx.fillStyle = '#ffffff';
-  mctx.font = 'bold 9px monospace';
+  mctx.font = 'bold 8.5px monospace';
   mctx.textAlign = 'center';
   mctx.fillText('N', nx, ny + 3);
 
-  // Player Arrow Fixed Pointing Straight UP (direction of travel)
-  mctx.fillStyle = '#ff2a85';
-  mctx.strokeStyle = '#ffffff';
-  mctx.lineWidth = 1.2;
+  mctx.fillStyle = '#ffffff';
+  mctx.strokeStyle = '#00f0ff';
+  mctx.lineWidth = 1.6;
   mctx.beginPath();
-  mctx.moveTo(0, -7); mctx.lineTo(5, 6); mctx.lineTo(0, 3); mctx.lineTo(-5, 6);
+  mctx.moveTo(0, -7.5); mctx.lineTo(5.5, 6); mctx.lineTo(0, 3); mctx.lineTo(-5.5, 6);
   mctx.closePath();
   mctx.fill();
   mctx.stroke();
 
   mctx.restore();
 
-  mctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
-  mctx.lineWidth = 2;
+  mctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+  mctx.lineWidth = 2.2;
   mctx.beginPath();
   mctx.arc(w / 2, h / 2, r, 0, Math.PI * 2);
   mctx.stroke();
@@ -1191,6 +1516,27 @@ function shouldUpdateVehicle(c) {
   if (Math.abs(c.speed) > 0.05) return true;
   if (c.isTank && (c.projectiles.length || c.explosions.length || c.fires.length)) return true;
   return false;
+}
+
+function snapVehicleToSurface(c, yBefore, dt) {
+  const info = world.getSurfaceInfo
+    ? world.getSurfaceInfo(c.root.position.x, c.root.position.z, yBefore)
+    : { y: world.getSurfaceHeight(c.root.position.x, c.root.position.z, yBefore), slopeZ: 0 };
+
+  const surfY = info.y;
+  if (!c.isAircraft) {
+    c.root.position.y = surfY >= yBefore ? surfY : Math.max(surfY, yBefore - 20 * dt);
+    c.root.rotation.order = 'YXZ';
+    const fwdSlope = Math.cos(c.yaw) * info.slopeZ;
+    const sideSlope = -Math.sin(c.yaw) * info.slopeZ;
+    const targetPitch = -Math.atan(fwdSlope);
+    const targetRoll = Math.atan(sideSlope);
+    c.root.rotation.x = THREE.MathUtils.lerp(c.root.rotation.x, targetPitch, Math.min(1, dt * 11));
+    c.root.rotation.z = THREE.MathUtils.lerp(c.root.rotation.z, targetRoll, Math.min(1, dt * 11));
+  } else if (c.root.position.y < surfY) {
+    c.root.position.y = surfY;
+    if (c.vy < 0) c.vy = 0;
+  }
 }
 
 let frameCount = 0;
@@ -1215,8 +1561,26 @@ function animate(now) {
     const focusPos = activeCar ? activeCar.root.position : player.root.position;
     updateWorldProps(dt, world, focusPos, frameCount);
     south.updateSouth(dt);
+    // Keep 60 FPS by culling inactive parked planes beyond 140m
+    if (frameCount % 6 === 0) {
+      for (let i = 0; i < fleet.length; i++) {
+        const c = fleet[i];
+        if (c.isAircraft && c.type === 'plane' && c !== activeCar) {
+          c.root.visible = focusPos.distanceToSquared(c.root.position) < 140 * 140;
+        } else if (c.isAircraft && c === activeCar) {
+          c.root.visible = true;
+        }
+      }
+    }
+    if (frameCount % 12 === 0) {
+      for (let i = 0; i < fleet.length; i++) {
+        const c = fleet[i];
+        if (c.customPaintHex !== undefined) {
+          applyCustomPaintToRoot(c.root, c.customPaintHex);
+        }
+      }
+    }
 
-    // Handle stolen AI cars: permanently saved if parked inside HQ, otherwise cleanly returned to their road lane!
     for (let i = fleet.length - 1; i >= 0; i--) {
       const c = fleet[i];
       if (c.sourceTraffic && c !== activeCar) {
@@ -1231,15 +1595,13 @@ function animate(now) {
         c.abandonedTimer += dt;
         if (c.abandonedTimer >= 10) {
           const tc = c.sourceTraffic;
-          const resetAlong = -tc.dir * (tc.limit - 25);
-          if (tc.axis === 'x') {
-            tc.mesh.position.set(resetAlong, 0.11, tc.roadCoord + tc.laneOffset);
+          if (world.returnTrafficCarToRoad) {
+            world.returnTrafficCarToRoad(tc, c.root.position, c.yaw);
           } else {
-            tc.mesh.position.set(tc.roadCoord - tc.laneOffset, 0.11, resetAlong);
+            tc.mesh.position.set(c.root.position.x, 0.11, c.root.position.z);
+            tc.mesh.rotation.y = c.yaw;
+            tc.isStolen = false;
           }
-          tc.mesh.rotation.y = tc.homeRotY;
-          tc.currentSpeed = tc.maxSpeed;
-          tc.isStolen = false;
           scene.add(tc.mesh);
           scene.remove(c.root);
           fleet.splice(i, 1);
@@ -1282,16 +1644,13 @@ function animate(now) {
         if (!shouldUpdateVehicle(c)) continue;
         const yBefore = c.root.position.y;
         c.update(dt, activeKeys, c === activeCar, world, fleet, audio);
-        if (!c.isWatercraft) {
-          const surfY = world.getSurfaceHeight(c.root.position.x, c.root.position.z, yBefore);
-          if (!c.isAircraft) {
-            c.root.position.y = surfY >= yBefore ? surfY : Math.max(surfY, yBefore - 18 * dt);
-          } else if (c.root.position.y < surfY) {
-            c.root.position.y = surfY;
-            if (c.vy < 0) c.vy = 0;
-          }
-        }
+        if (!c.isWatercraft) snapVehicleToSurface(c, yBefore, dt);
       }
+
+      if (raceMissionActive && !activeCar.isAircraft && !activeCar.isWatercraft && world.constrainToRaceTrack) {
+        world.constrainToRaceTrack(activeCar.root.position, activeCar);
+      }
+
       player.root.position.copy(activeCar.root.position);
 
       if (!activeCar.isAircraft && !activeCar.isWatercraft && south.isWaterAt(activeCar.root.position.x, activeCar.root.position.z)) {
@@ -1307,28 +1666,39 @@ function animate(now) {
       }
 
       if (activeCar) {
-        if (boostPadCooldown <= 0 && !activeCar.isAircraft && !activeCar.isTank && !activeCar.isWatercraft && world.boostPads) {
-          for (const pad of world.boostPads) {
-            if (activeCar.root.position.distanceTo(pad.pos) < 9.5) {
-              activeCar.speed = Math.max(activeCar.speed, activeCar.boostSpeed * 1.15);
-              boostPadCooldown = 1.5;
-              audio.playDoorChime();
-              showToast('NITRO BOOST PAD!');
-              break;
-            }
-          }
-        }
-
         const speedNorm = Math.min(1, Math.abs(activeCar.speed) / activeCar.maxSpeed);
         audio.updateVehicleAudio(true, speedNorm, activeCar.isBoosting, activeCar.driftIntensity, activeCar.soundProfile, activeCar.boostAudioUrl);
         ui.speedNum.textContent = activeCar.getSpeedKMH();
         ui.nitroFill.style.width = `${activeCar.nitro}%`;
 
-        if (!raceMissionActive && !activeCar.isAircraft && !activeCar.isTank && !activeCar.isWatercraft && activeCar.root.position.distanceTo(world.raceStartPos) < 42) {
+        // Tutorial banner shows ONLY before your first flight, then never again!
+        if (activeCar.isAircraft && activeCar.type === 'plane') {
+          if (activeCar.root.position.y > 6.0) {
+            hasFlownPlaneOnce = true;
+            if (world.setAirportTaxiTrail) world.setAirportTaxiTrail(false);
+            setDeliveryBanner(false);
+          } else if (activeCar.root.position.y < 2.2) {
+            if (!hasFlownPlaneOnce) {
+              const onRwy = world.isOnRunway && world.isOnRunway(activeCar.root.position.x, activeCar.root.position.z);
+              if (!onRwy) {
+                setDeliveryBanner(true, `FOLLOW THE <span style="color:#facc15;">GLOWING RUNWAY TRAIL</span> TO TAKE OFF • OR HOLD <span style="color:#00f0ff;">[W + SPACE]</span> ANYWHERE`, '#facc15');
+              } else {
+                setDeliveryBanner(true, `ON RUNWAY 01! HOLD <span style="color:#22c55e;">[W]</span> (+ <span style="color:#00f0ff;">[SHIFT]</span> BOOST) & <span style="color:#00f0ff;">[SPACE]</span> TO LIFT OFF!`, '#22c55e');
+              }
+            } else {
+              setDeliveryBanner(false);
+            }
+          } else {
+            if (world.setAirportTaxiTrail) world.setAirportTaxiTrail(false);
+            setDeliveryBanner(false);
+          }
+        }
+
+        if (!raceMissionActive && !activeCar.isAircraft && !activeCar.isTank && !activeCar.isWatercraft && activeCar.root.position.distanceTo(world.raceStartPos) < 46) {
           ui.prompt.innerHTML = 'VICE GRAND PRIX — Press <b>[E]</b> to Start Race';
           ui.prompt.classList.remove('hidden');
         } else if (!deliveryMissionActive && !activeCar.isAircraft && !activeCar.isTank && !activeCar.isWatercraft && isInZone(activeCar.root.position, world.northCargoZone)) {
-          ui.prompt.innerHTML = 'NORTH CARGO HUB — Press <b>[E]</b> to Start Multi-Floor Garage Parking';
+          ui.prompt.innerHTML = 'NORTH AUTO DEPOT — Press <b>[E]</b> to Start 3-Car Parking Delivery';
           ui.prompt.classList.remove('hidden');
         } else {
           ui.prompt.classList.add('hidden');
@@ -1336,7 +1706,7 @@ function animate(now) {
 
         if (raceMissionActive && raceCountdown <= 0) {
           const targetCP = world.raceCheckpoints[raceCP];
-          if (activeCar.root.position.distanceTo(targetCP.pos) < 26) {
+          if (activeCar.root.position.distanceTo(targetCP.pos) < 30) {
             audio.playDoorChime();
             raceCP++;
             if (raceCP >= world.raceCheckpoints.length) {
@@ -1355,7 +1725,7 @@ function animate(now) {
         if (planeMissionActive && activeCar.isAircraft && activeCar.type === 'plane') {
           for (const ring of world.planeRings) {
             if (ring.passed) continue;
-            if (activeCar.root.position.distanceTo(ring.pos) < 36) {
+            if (activeCar.root.position.distanceTo(ring.pos) < 45) {
               ring.passed = true;
               ring.mat.color.setHex(0x22c55e);
               ring.mat.opacity = 0.25;
@@ -1380,105 +1750,98 @@ function animate(now) {
         }
 
         if (deliveryMissionActive && !activeCar.isAircraft && !activeCar.isTank && !activeCar.isWatercraft) {
-          const stageObj = world.deliveryStages[deliveryStage];
-          const distToSlot = activeCar.root.position.distanceTo(stageObj.pos);
-          const onRightFloor = Math.abs(activeCar.root.position.y - stageObj.pos.y) < 2.6;
+          if (deliveryPhase === 'pickup') {
+            const destName = deliveryStage === 1 ? 'AIRPORT SKY-DECK (LEVEL 2)' : 'MAGENTA VIP TOWER (LEVEL 3)';
+            missionHud.textContent = `GET CAR ${deliveryStage + 1}/3 FROM AUTO DEPOT`;
+            setDeliveryBanner(
+              true,
+              `<span style="color:#f97316;">GET CAR ${deliveryStage + 1} FROM NORTH AUTO DEPOT TO DELIVER TO ${destName}</span><br><span style="font-size:12px;color:#cbd5e1;">Press <b>[E]</b> to jump back to North Auto Depot</span>`,
+              '#f97316'
+            );
+          } else {
+            const stageObj = world.deliveryStages[deliveryStage];
+            const distToSlot = activeCar.root.position.distanceTo(stageObj.pos);
+            const onRightFloor = Math.abs(activeCar.root.position.y - stageObj.pos.y) < 2.8;
 
-          if (distToSlot < 6.0 && onRightFloor) {
-            if (Math.abs(activeCar.speed) < 4.0) {
-              parkHoldTimer += dt;
-              missionHud.textContent = `PARKING SLOT ${deliveryStage + 1}/3: ${Math.min(100, Math.round(parkHoldTimer * 100))}%`;
-              if (parkHoldTimer >= 1.0) {
-                parkHoldTimer = 0;
-                deliveryStage++;
-                audio.playDoorChime();
-                if (deliveryStage >= world.deliveryStages.length) {
-                  missionStatus.deliveryDone = true;
-                  addCash(6000);
-                  stopDeliveryMission('MISSION 3 COMPLETE! ALL 3 FLOORS PARKED! +$6,000');
-                } else {
-                  world.setDeliveryStageMarker(deliveryStage);
-                  showToast(`STAGE ${deliveryStage} PARKED! FOLLOW TRAIL TO ${world.deliveryStages[deliveryStage].name}`);
+            if (distToSlot < 9.0 && onRightFloor) {
+              if (Math.abs(activeCar.speed) < 3.5) {
+                parkHoldTimer += dt;
+                const pct = Math.min(100, Math.round(parkHoldTimer * 100));
+                missionHud.textContent = `PARKING CAR ${deliveryStage + 1}/3: ${pct}%`;
+                setDeliveryBanner(true, `HOLD STILL — PARKING THE CAR... <span style="color:#22c55e;">${pct}%</span>`, '#22c55e');
+                if (parkHoldTimer >= 1.0) {
+                  parkHoldTimer = 0;
+                  deliveredCars.add(activeCar);
+                  deliveryStage++;
+                  audio.playDoorChime();
+                  if (deliveryStage >= world.deliveryStages.length) {
+                    missionStatus.deliveryDone = true;
+                    addCash(6000);
+                    stopDeliveryMission('MISSION 3 COMPLETE! ALL 3 CARS PARKED! +$6,000');
+                  } else {
+                    deliveryPhase = 'pickup';
+                    world.setDeliveryStageMarker(-1);
+                    const nextDest = deliveryStage === 1 ? 'AIRPORT SKY-DECK' : 'MAGENTA VIP TOWER';
+                    showToast(`CAR ${deliveryStage} PARKED! GET CAR ${deliveryStage + 1} FROM NORTH AUTO DEPOT FOR ${nextDest}!`);
+                  }
                 }
+              } else {
+                parkHoldTimer = 0;
+                missionHud.textContent = `STOP TO PARK CAR ${deliveryStage + 1}/3!`;
+                setDeliveryBanner(true, `<span style="color:#22c55e;">STOP INSIDE THE GREEN BAY TO PARK THE CAR!</span>`, '#22c55e');
               }
             } else {
               parkHoldTimer = 0;
-              missionHud.textContent = `BRAKE INSIDE PARKING BAY ${deliveryStage + 1}/3!`;
+              const floorHint = !onRightFloor ? ' (CLIMB WEST RAMP!)' : '';
+              missionHud.textContent = `CAR ${deliveryStage + 1}/3 • ${stageObj.name}`;
+              if (distToSlot < 64) {
+                setDeliveryBanner(true, `DRIVE INTO GREEN HIGHLIGHTED BAY & <span style="color:#22c55e;">PARK THE CAR</span>${floorHint}`, '#22c55e');
+              } else {
+                setDeliveryBanner(false);
+              }
             }
-          } else {
-            parkHoldTimer = 0;
-            const floorHint = !onRightFloor ? ' (CLIMB WEST RAMP!)' : '';
-            missionHud.textContent = `STAGE ${deliveryStage + 1}/3 • ${Math.round(distToSlot)}m${floorHint}`;
           }
         }
       }
     } else {
-      const yBeforeP = player.root.position.y;
-      const thrustingJetpack = !!(jetpackEnabled && keys['Space']);
-      player.update(dt, keys, camYaw, world);
-
       const inWaterXZ = south.isWaterAt(player.root.position.x, player.root.position.z);
+      const pSurfY = inWaterXZ
+        ? -0.88
+        : world.getSurfaceHeight(player.root.position.x, player.root.position.z, player.root.position.y + 1.2);
 
-      if (thrustingJetpack) {
-        playerFallVel = 0;
-        if (player.root.position.y < 0.25) {
-          player.root.position.y = Math.max(player.root.position.y + 18 * dt, 0.25);
-        } else if (player.root.position.y <= yBeforeP + 0.001) {
-          player.root.position.y = Math.min(180, player.root.position.y + 18 * dt);
-        }
-        player.root.rotation.x = 0;
-        player.root.rotation.z = 0;
+      player.update(dt, keys, camYaw, world, pSurfY);
+
+      if (player.isJetpackAirborne) {
         ui.modeBadge.textContent = 'JETPACK';
       } else if (inWaterXZ && player.root.position.y <= 0.15) {
         player.root.position.y = -0.88;
-        player.root.rotation.x = 0;
-        player.root.rotation.z = 0;
-        playerFallVel = 0;
-        if (player.vy !== undefined) player.vy = 0;
+        player.vy = 0;
         ui.modeBadge.textContent = 'IN WATER';
-      } else {
-        player.root.rotation.x = 0;
-        player.root.rotation.z = 0;
-        if (ui.modeBadge.textContent === 'IN WATER' || ui.modeBadge.textContent === 'JETPACK') {
-          ui.modeBadge.textContent = 'ON FOOT';
-        }
-
-        const pSurfY = inWaterXZ
-          ? -0.88
-          : world.getSurfaceHeight(player.root.position.x, player.root.position.z, player.root.position.y + 1.2);
-
-        const playerMovedY = Math.abs(player.root.position.y - yBeforeP) > 0.001;
-
-        if (player.root.position.y > pSurfY + 0.05) {
-          if (!playerMovedY) {
-            playerFallVel -= 24 * dt;
-            player.root.position.y = Math.max(pSurfY, player.root.position.y + playerFallVel * dt);
-          } else {
-            playerFallVel = 0;
-          }
-        } else {
-          player.root.position.y = pSurfY;
-          playerFallVel = 0;
-          if (player.vy !== undefined && player.vy < 0) player.vy = 0;
-        }
+      } else if (ui.modeBadge.textContent === 'IN WATER' || ui.modeBadge.textContent === 'JETPACK') {
+        ui.modeBadge.textContent = 'ON FOOT';
       }
 
       for (const c of fleet) {
         if (!shouldUpdateVehicle(c)) continue;
         const yBefore = c.root.position.y;
         c.update(dt, keys, false, world, fleet, audio);
-        if (!c.isWatercraft) {
-          const surfY = world.getSurfaceHeight(c.root.position.x, c.root.position.z, yBefore);
-          if (!c.isAircraft) {
-            c.root.position.y = surfY >= yBefore ? surfY : Math.max(surfY, yBefore - 18 * dt);
-          } else if (c.root.position.y < surfY) {
-            c.root.position.y = surfY;
-            if (c.vy < 0) c.vy = 0;
-          }
-        }
+        if (!c.isWatercraft) snapVehicleToSurface(c, yBefore, dt);
       }
       audio.updateVehicleAudio(false, 0, false, 0);
-      audio.updateFootsteps(dt, !inWaterXZ && !thrustingJetpack && player.isMoving && player.root.position.y <= 6.5, player.isSprinting);
+      audio.updateFootsteps(dt, !inWaterXZ && !player.isJetpackAirborne && player.isMoving && player.root.position.y <= 6.5, player.isSprinting);
+
+      if (deliveryMissionActive && deliveryPhase === 'pickup') {
+        const destName = deliveryStage === 1 ? 'AIRPORT SKY-DECK (LEVEL 2)' : 'MAGENTA VIP TOWER (LEVEL 3)';
+        missionHud.textContent = `GET CAR ${deliveryStage + 1}/3 FROM AUTO DEPOT`;
+        const inCargoNow = isInZone(player.root.position, world.northCargoZone);
+        setDeliveryBanner(
+          true,
+          inCargoNow
+            ? `<span style="color:#22c55e;">ENTER A FRESH CAR [F] TO DELIVER TO ${destName}</span>`
+            : `<span style="color:#f97316;">GET CAR ${deliveryStage + 1} FROM NORTH AUTO DEPOT FOR ${destName}</span><br><span style="font-size:12px;color:#cbd5e1;">Press <b>[E]</b> to jump to North Auto Depot</span>`,
+          inCargoNow ? '#22c55e' : '#f97316'
+        );
+      }
 
       const nearGarage = player.root.position.distanceTo(world.garagePos) < 11;
       const inCargo = !deliveryMissionActive && isInZone(player.root.position, world.northCargoZone);
@@ -1497,10 +1860,10 @@ function animate(now) {
         ui.prompt.innerHTML = `Press <b>[E]</b> for ${nearHeliElev.name} Elevator`;
         ui.prompt.classList.remove('hidden');
       } else if (inCargo && near) {
-        ui.prompt.innerHTML = `Press <b>[F]</b> to Enter ${near.name} • Press <b>[E]</b> to Start Cargo Delivery`;
+        ui.prompt.innerHTML = `Press <b>[F]</b> to Enter ${near.name} • Press <b>[E]</b> to Start 3-Car Parking Delivery`;
         ui.prompt.classList.remove('hidden');
       } else if (inCargo) {
-        ui.prompt.innerHTML = 'NORTH CARGO HUB — Press <b>[E]</b> to Start Delivery Mission';
+        ui.prompt.innerHTML = 'NORTH AUTO DEPOT — Press <b>[E]</b> to Start 3-Car Delivery Mission';
         ui.prompt.classList.remove('hidden');
       } else if (near) {
         const action = (near.type === 'traffic' || near.type === 'parked') ? 'Steal' : near.target.isWatercraft ? 'Board' : 'Enter';
@@ -1511,40 +1874,66 @@ function animate(now) {
       }
     }
 
-    // Mission 4 Island Delivery with 5-second hold/unload wait (works in Steamer OR on foot at the island dock!)
     if (islandMissionActive) {
       const targetIsl = south.islands[islandStage];
       const checkPos = activeCar ? activeCar.root.position : player.root.position;
       const distDock = checkPos.distanceTo(targetIsl.dockPos);
       const distCenter = Math.hypot(checkPos.x - targetIsl.center.x, checkPos.z - targetIsl.center.z);
-      const triggerR = activeCar && activeCar.type === 'ship' ? 36 : 24;
+      const triggerR = activeCar && activeCar.type === 'ship' ? 44 : 32;
+      const isStopped = !activeCar || Math.abs(activeCar.speed) < 6.0;
 
-      if (distDock < triggerR || distCenter < targetIsl.radius + 10) {
-        islandHoldTimer += dt;
-        const left = Math.max(0, 5.0 - islandHoldTimer);
-        missionHud.textContent = `DELIVERING AT ${targetIsl.name}: ${left.toFixed(1)}s`;
-        if (islandHoldTimer >= 5.0) {
-          islandHoldTimer = 0;
-          islandStage++;
-          audio.playDoorChime();
-          if (islandStage >= south.islands.length) {
-            missionStatus.islandDone = true;
-            addCash(7500);
-            stopIslandMission('MISSION 4 COMPLETE! ALL 5 ISLANDS DELIVERED! +$7,500');
-          } else {
-            south.setIslandTarget(islandStage);
-            missionHud.textContent = `ISLAND ${islandStage + 1}/5: ${south.islands[islandStage].name}`;
-            showToast(`PACKAGE DELIVERED! NEXT: ${south.islands[islandStage].name}`);
+      if (distDock < triggerR || distCenter < targetIsl.radius + 16) {
+        if (isStopped) {
+          islandHoldTimer += dt;
+          const left = Math.max(0, 5.0 - islandHoldTimer);
+          missionHud.textContent = `DROPPING AT ${targetIsl.name}: ${left.toFixed(1)}s`;
+          setDeliveryBanner(
+            true,
+            `STOPPED AT <b>${targetIsl.name}</b> — DROPPING PACKAGE IN <span style="color:#22c55e;">${left.toFixed(1)}s</span>`,
+            '#22c55e'
+          );
+          if (islandHoldTimer >= 5.0) {
+            islandHoldTimer = 0;
+            islandStage++;
+            audio.playDoorChime();
+            if (islandStage >= south.islands.length) {
+              missionStatus.islandDone = true;
+              addCash(7500);
+              stopIslandMission('MISSION 4 COMPLETE! ALL 5 ISLAND PACKAGES DELIVERED! +$7,500');
+            } else {
+              south.setIslandTarget(islandStage);
+              missionHud.textContent = `ISLAND ${islandStage + 1}/5: ${south.islands[islandStage].name}`;
+              showToast(`PACKAGE DELIVERED! NEXT: ${south.islands[islandStage].name}`);
+            }
           }
+        } else {
+          islandHoldTimer = 0;
+          missionHud.textContent = `STOP AT ${targetIsl.name} TO DROP PACKAGE!`;
+          setDeliveryBanner(
+            true,
+            `<span style="color:#facc15;">STOP IN THIS LOCATION TO DROP THE PACKAGE!</span><br><span style="font-size:12px;color:#cbd5e1;">Hold still inside the glowing zone for 5 seconds</span>`,
+            '#facc15'
+          );
         }
       } else {
         islandHoldTimer = 0;
-        missionHud.textContent = `ISLAND ${islandStage + 1}/5 • ${Math.round(distDock)}m`;
+        missionHud.textContent = `ISLAND ${islandStage + 1}/5: ${targetIsl.name}`;
+        if (distDock < 180) {
+          setDeliveryBanner(
+            true,
+            `APPROACHING <b>${targetIsl.name}</b> — <span style="color:#38bdf8;">STOP IN GLOWING ZONE TO DROP PACKAGE</span>`,
+            '#38bdf8'
+          );
+        } else {
+          setDeliveryBanner(false);
+        }
       }
+    } else if (!deliveryMissionActive && !(activeCar && activeCar.isAircraft && activeCar.type === 'plane')) {
+      setDeliveryBanner(false);
     }
 
     const focusYaw = activeCar ? activeCar.yaw : player.yaw;
-    if (++frameCount % 5 === 0 && !isAnyModalOpen()) drawMinimap(focusPos, focusYaw);
+    if (++frameCount % 6 === 0 && !isAnyModalOpen()) drawMinimap(focusPos, focusYaw, now * 0.001);
 
     if (activeCar && mouseIdleTimer > 1.2) {
       camPitch = THREE.MathUtils.lerp(camPitch, 0.20, Math.min(1, dt * 3));
@@ -1559,41 +1948,72 @@ function animate(now) {
       : null;
     const isUnderCeiling = garageZone && focusPos.y < (garageZone.floors - 1) * garageZone.floorH - 0.5;
 
+    const hangarZone = activeCar && activeCar.isAircraft && activeCar.type === 'plane' && world.getHangarZoneAt
+      ? world.getHangarZoneAt(focusPos.x, focusPos.z)
+      : null;
+
+    const jetpackFlying = !activeCar && player.isJetpackAirborne;
     const targetDist = activeCar
       ? (activeCar.isWatercraft
         ? (activeCar.type === 'ship' ? 44.0 : 15.0)
-        : activeCar.isAircraft ? 15.0
-          : activeCar.isTank ? 12.5
-            : isUnderCeiling ? 8.2
-              : activeCar.isBoosting ? 11.4 : 10.0)
-      : 5.2;
-    currentCamDist = THREE.MathUtils.lerp(currentCamDist, targetDist, Math.min(1, dt * 6));
+        : activeCar.isAircraft && activeCar.type === 'plane'
+          ? (hangarZone ? 21.0 : activeCar.isBoosting ? 38.0 : 32.0)
+          : activeCar.isAircraft ? 16.0
+            : activeCar.isTank ? 12.5
+              : isUnderCeiling ? 8.2
+                : activeCar.isBoosting ? 11.4 : 10.0)
+      : (jetpackFlying ? 7.4 : 5.4);
+    currentCamDist = THREE.MathUtils.lerp(currentCamDist, targetDist, Math.min(1, dt * 5));
 
     const pivotHeight = activeCar
-      ? (activeCar.isWatercraft && activeCar.type === 'ship' ? 10.0 : activeCar.isAircraft ? 2.4 : activeCar.isTank ? 2.6 : 1.9)
-      : 1.6;
+      ? (activeCar.isWatercraft && activeCar.type === 'ship' ? 10.0
+        : activeCar.isAircraft && activeCar.type === 'plane' ? 5.6
+          : activeCar.isAircraft ? 2.4
+            : activeCar.isTank ? 2.6 : 1.9)
+      : (jetpackFlying ? 1.8 : 1.6);
     camPivot.set(focusPos.x, focusPos.y + pivotHeight, focusPos.z);
 
+    if (!camPivotInitialized) {
+      smoothCamPivot.copy(camPivot);
+      camPivotInitialized = true;
+    } else if (jetpackFlying) {
+      smoothCamPivot.lerp(camPivot, Math.min(1, dt * 11));
+    } else {
+      smoothCamPivot.lerp(camPivot, Math.min(1, dt * 16));
+    }
+
     const floorY = activeCar && !activeCar.isAircraft && !activeCar.isWatercraft ? focusPos.y : 0;
-    const maxCamY = isUnderCeiling ? floorY + garageZone.floorH - 2.2 : Infinity;
-    const rawCamY = camPivot.y + Math.sin(camPitch) * currentCamDist;
+    const maxCamY = isUnderCeiling
+      ? floorY + garageZone.floorH - 2.2
+      : hangarZone ? hangarZone.height - 2.6 : Infinity;
+    const rawCamY = smoothCamPivot.y + Math.sin(camPitch) * currentCamDist;
 
     camTargetPos.set(
-      camPivot.x - Math.sin(camYaw) * Math.cos(camPitch) * currentCamDist,
+      smoothCamPivot.x - Math.sin(camYaw) * Math.cos(camPitch) * currentCamDist,
       THREE.MathUtils.clamp(rawCamY, floorY + 1.2, maxCamY),
-      camPivot.z - Math.cos(camYaw) * Math.cos(camPitch) * currentCamDist
+      smoothCamPivot.z - Math.cos(camYaw) * Math.cos(camPitch) * currentCamDist
     );
-    camera.position.lerp(camTargetPos, Math.min(1, dt * 12));
+
+    if (hangarZone) {
+      camTargetPos.x = Math.max(hangarZone.minX + 3.0, camTargetPos.x);
+      camTargetPos.z = THREE.MathUtils.clamp(camTargetPos.z, hangarZone.minZ + 3.0, hangarZone.maxZ - 3.0);
+    }
+
+    if (jetpackFlying) {
+      camera.position.copy(camTargetPos);
+    } else {
+      camera.position.lerp(camTargetPos, Math.min(1, dt * 12));
+    }
 
     camLookAt.set(
-      camPivot.x + Math.sin(camYaw) * (activeCar ? 6.0 : 3.0),
-      camPivot.y + 0.3,
-      camPivot.z + Math.cos(camYaw) * (activeCar ? 6.0 : 3.0)
+      smoothCamPivot.x + Math.sin(camYaw) * (activeCar ? 6.0 : 2.5),
+      smoothCamPivot.y + (jetpackFlying ? 0.15 : 0.3),
+      smoothCamPivot.z + Math.cos(camYaw) * (activeCar ? 6.0 : 2.5)
     );
     camera.lookAt(camLookAt);
 
-    const targetFov = activeCar && activeCar.isBoosting ? 76 : activeCar ? 62 : 58;
-    camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, dt * 6);
+    const targetFov = activeCar && activeCar.isBoosting ? 76 : activeCar ? 62 : (jetpackFlying ? 61 : 58);
+    camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, dt * 5);
     camera.updateProjectionMatrix();
   }
 

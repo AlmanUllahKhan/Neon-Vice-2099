@@ -29,7 +29,7 @@ function createDeepWaterTex() {
 
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(34, 34);
+  tex.repeat.set(38, 38);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -50,7 +50,7 @@ function createShimmerTex() {
 
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(42, 42);
+  tex.repeat.set(46, 46);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -112,7 +112,7 @@ function createArrivalRoadTex(accentHex = '#00f0ff', repeatY = 6) {
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(1, repeatY);
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -129,7 +129,7 @@ function createGantrySignTex(title, sub, accent) {
 
   g.textAlign = 'center';
   g.fillStyle = '#ffffff';
-  g.font = 'bold 46px sans-serif';
+  g.font = 'bold 44px sans-serif';
   g.fillText(title, 384, 86);
   g.fillStyle = accent;
   g.font = 'bold 26px monospace';
@@ -226,7 +226,6 @@ export class Watercraft {
   }
 
   _addSteamerMarineDetails() {
-    // Port (red), Starboard (green), Masthead (white) nav lights & radar mast
     const redLight = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
     redLight.position.set(-1.75, 1.55, 1.8);
     const greenLight = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
@@ -308,7 +307,6 @@ export class Watercraft {
         this.bodyGroup.add(stripe);
       });
     } else {
-      // Realistic Multi-Layer Luxury Speedboat / Steamer
       const lowerHull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.85, 8.2), hullNavyMat);
       lowerHull.position.set(0, 0.48, -0.4);
       const upperHull = new THREE.Mesh(new THREE.BoxGeometry(3.55, 0.52, 8.4), whiteMat);
@@ -321,7 +319,6 @@ export class Watercraft {
       const teakDeck = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.14, 7.6), teakMat);
       teakDeck.position.set(0, 1.35, -0.3);
 
-      // Swept Cabin + Tinted Windshield + Radar Arch
       const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.45, 1.05, 3.1), whiteMat);
       cabin.position.set(0, 1.85, 0.6);
       const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.82, 1.25), glassMat);
@@ -335,7 +332,6 @@ export class Watercraft {
       const radarDome = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.45, 0.22, 12), whiteMat);
       radarDome.position.set(0, 3.72, -0.6);
 
-      // Twin Outboard Motors + Rear Cargo Crate
       [-0.72, 0.72].forEach((ox) => {
         const motor = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.15, 0.65), hullNavyMat);
         motor.position.set(ox, 0.92, -4.65);
@@ -414,8 +410,8 @@ export class Watercraft {
     const nextInWater = !world?.isWaterAt || world.isWaterAt(nextX, nextZ);
 
     if (nextInWater || !currentlyInWater) {
-      this.root.position.x = THREE.MathUtils.clamp(nextX, -1340, 1340);
-      this.root.position.z = THREE.MathUtils.clamp(nextZ, -780, 860);
+      this.root.position.x = THREE.MathUtils.clamp(nextX, -1500, 1500);
+      this.root.position.z = THREE.MathUtils.clamp(nextZ, -900, 900);
     } else {
       this.speed *= -0.3;
     }
@@ -471,7 +467,7 @@ export function buildSouthZone(scene, world) {
   const woodPlankTex = createWoodPlankTex();
 
   const oceanBase = new THREE.Mesh(
-    new THREE.PlaneGeometry(3200, 2200),
+    new THREE.PlaneGeometry(4200, 3000),
     new THREE.MeshStandardMaterial({
       map: deepWaterTex,
       color: 0x0ea5e9,
@@ -480,11 +476,11 @@ export function buildSouthZone(scene, world) {
     })
   );
   oceanBase.rotation.x = -Math.PI / 2;
-  oceanBase.position.set(0, -0.18, 80);
+  oceanBase.position.set(0, -0.18, 0);
   scene.add(oceanBase);
 
   const oceanShimmer = new THREE.Mesh(
-    new THREE.PlaneGeometry(3200, 2200),
+    new THREE.PlaneGeometry(4200, 3000),
     new THREE.MeshBasicMaterial({
       map: shimmerTex,
       transparent: true,
@@ -493,7 +489,7 @@ export function buildSouthZone(scene, world) {
     })
   );
   oceanShimmer.rotation.x = -Math.PI / 2;
-  oceanShimmer.position.set(0, -0.14, 80);
+  oceanShimmer.position.set(0, -0.14, 0);
   scene.add(oceanShimmer);
 
   const wallMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.58, metalness: 0.38 });
@@ -504,6 +500,7 @@ export function buildSouthZone(scene, world) {
   const neonCyan = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
   const neonGreen = new THREE.MeshBasicMaterial({ color: 0x22c55e });
   const neonOrange = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+  const neonYellow = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
 
   function addSeawall(x, z, w, d, trimMat, height = 2.0) {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(w, height, d), wallMat);
@@ -532,25 +529,28 @@ export function buildSouthZone(scene, world) {
   addSeawall(-446,  265, 2.4, 502, neonCyan);
 
   // --- OUTER ZONE PERIMETER BOUNDARIES ---
+  // West Grand Prix Stadium
   addSeawall(-482, -247, 2.4, 466, neonPink);
   addSeawall(-482,  247, 2.4, 466, neonPink);
   addSeawall(-892, -480, 822, 2.6, neonPink);
   addSeawall(-892,  480, 822, 2.6, neonPink);
   addSeawall(-1302,   0, 2.6, 962, neonCyan);
 
-  addSeawall( 482, -104.5, 2.4, 181, neonGreen);
-  addSeawall( 482,  104.5, 2.4, 181, neonGreen);
-  addSeawall( 622, -195,   282, 2.6, neonGreen);
-  addSeawall( 622,  195,   282, 2.6, neonGreen);
-  addSeawall( 762,    0,   2.6, 392, neonCyan);
+  // EXPANDED MASSIVE EAST INTERNATIONAL AIRPORT (540m x 760m: x 482..1022, z -380..+380)
+  addSeawall( 482, -197.5, 2.6, 365, neonGreen); // West-North Seawall (leaves z = -15..+15 open for Arrival Causeway)
+  addSeawall( 482,  197.5, 2.6, 365, neonGreen); // West-South Seawall
+  addSeawall( 752, -380,   542, 2.6, neonGreen); // North Airport Seawall
+  addSeawall( 752,  380,   542, 2.6, neonGreen); // South Airport Seawall
+  addSeawall(1022,    0,   2.6, 762, neonCyan);  // East Airport Seawall
 
-  addSeawall( -52, -462,  76, 2.4, neonOrange);
-  addSeawall(  52, -462,  76, 2.4, neonOrange);
-  addSeawall( -90, -527, 2.4, 132, neonOrange);
-  addSeawall(  90, -527, 2.4, 132, neonOrange);
-  addSeawall(   0, -592, 182, 2.4, neonCyan);
+  // North Auto-Logistics & Parking Depot (420m x 280m)
+  addSeawall(-112, -462, 196, 2.6, neonYellow);
+  addSeawall( 112, -462, 196, 2.6, neonYellow);
+  addSeawall(-210, -602, 2.6, 282, neonOrange);
+  addSeawall( 210, -602, 2.6, 282, neonOrange);
+  addSeawall(   0, -742, 422, 2.6, neonYellow);
 
-  // --- 4 REALISTIC ARRIVAL CAUSEWAYS WITH DOUBLE-SIDED NON-INVERTED GANTRY SIGNS ---
+  // --- 4 ARRIVAL CAUSEWAYS WITH DOUBLE-SIDED NON-INVERTED GANTRY SIGNS ---
   function buildArrivalCauseway({ axis, start, end, gantryPos, title, sub, accentHex, trimMat, guardEnd }) {
     const len = Math.abs(end - start);
     const mid = (start + end) / 2;
@@ -593,7 +593,6 @@ export function buildSouthZone(scene, world) {
       const signBox = new THREE.Mesh(new THREE.BoxGeometry(0.5, 5.4, 24.4), pillarMat);
       signBox.position.set(gantryPos, 11.4, 0);
 
-      // Two FrontSide panels: one facing -X (for Eastbound traffic), one facing +X (for Westbound traffic) -> NEVER inverted!
       const faceEast = new THREE.Mesh(new THREE.PlaneGeometry(24, 5.2), signFrontMat);
       faceEast.position.set(gantryPos + 0.3, 11.4, 0);
       faceEast.rotation.y = Math.PI / 2;
@@ -631,7 +630,6 @@ export function buildSouthZone(scene, world) {
       const signBox = new THREE.Mesh(new THREE.BoxGeometry(24.4, 5.4, 0.5), pillarMat);
       signBox.position.set(0, 11.4, gantryPos);
 
-      // Two FrontSide panels: one facing -Z (for Southbound traffic), one facing +Z (for Northbound traffic) -> NEVER inverted!
       const faceSouth = new THREE.Mesh(new THREE.PlaneGeometry(24, 5.2), signFrontMat);
       faceSouth.position.set(0, 11.4, gantryPos + 0.3);
       const faceNorth = new THREE.Mesh(new THREE.PlaneGeometry(24, 5.2), signFrontMat);
@@ -647,16 +645,17 @@ export function buildSouthZone(scene, world) {
     accentHex: '#ff2a85', trimMat: neonPink
   });
 
+  // Ends cleanly at x = 492 where the new Airport Interior Boulevard takes over seamlessly
   buildArrivalCauseway({
-    axis: 'x', start: 444, end: 564, guardEnd: 492, gantryPos: 464,
-    title: 'NEON VICE AIRPORT', sub: 'RUNWAY • HELIPAD • SKY-DECK PARKING',
+    axis: 'x', start: 444, end: 492, guardEnd: 484, gantryPos: 464,
+    title: 'NEON VICE AIRPORT', sub: 'HANGARS • RUNWAY • SKY-DECK PARKING',
     accentHex: '#22c55e', trimMat: neonGreen
   });
 
   buildArrivalCauseway({
-    axis: 'z', start: -444, end: -496, guardEnd: -468, gantryPos: -454,
-    title: 'NORTH CARGO HUB', sub: 'MISSION 3 DELIVERY START [E]',
-    accentHex: '#f97316', trimMat: neonOrange
+    axis: 'z', start: -444, end: -512, guardEnd: -466, gantryPos: -454,
+    title: 'NORTH AUTO DEPOT', sub: '3-CAR CARGO DELIVERY [E]',
+    accentHex: '#10b981', trimMat: neonGreen
   });
 
   buildArrivalCauseway({
@@ -665,17 +664,17 @@ export function buildSouthZone(scene, world) {
     accentHex: '#00f0ff', trimMat: neonCyan
   });
 
-  // Pier Side Railings (leaving East Steamer Dock opening at z = 602..620)
+  // Pier Side Railings
   addSeawall(-14, 580, 1.4, 128, neonCyan, 1.1);
   addSeawall( 14, 559, 1.4,  86, neonCyan, 1.1);
   addSeawall( 14, 632, 1.4,  24, neonCyan, 1.1);
   addSeawall(  0, 644, 29.4, 1.4, neonCyan, 1.1);
 
-  // --- REALISTIC WOODEN MARINA DOCK (Planks, Water Pilings, Bollards, Lifebuoy & Lamp Posts) ---
+  // --- WOODEN MARINA DOCK ---
   const woodMat = new THREE.MeshStandardMaterial({ map: woodPlankTex, roughness: 0.78 });
   const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
   const pierDock = new THREE.Mesh(new THREE.BoxGeometry(22, 0.55, 16), woodMat);
-  pierDock.position.set(24, -0.08, 610); // Top face = +0.195
+  pierDock.position.set(24, -0.08, 610);
   scene.add(pierDock);
 
   const pilingGeo = new THREE.CylinderGeometry(0.32, 0.38, 2.8, 8);
@@ -692,7 +691,6 @@ export function buildSouthZone(scene, world) {
     }
   });
 
-  // Dock-side mooring fenders & lifebuoy
   const buoy = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.14, 8, 16), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
   buoy.rotation.x = Math.PI / 2;
   buoy.position.set(17, 0.34, 615);
@@ -715,9 +713,10 @@ export function buildSouthZone(scene, world) {
   const sharedDockGeo = new THREE.BoxGeometry(14, 1.0, 22);
   const sharedSignGeo = new THREE.PlaneGeometry(16, 6);
 
+  // Shifted AIRPORT ATOLL East to x = 1190 so it sits cleanly in open ocean past the expanded Airport!
   const islandConfigs = [
     {
-      name: 'AIRPORT ATOLL', theme: 'lighthouse', x: 880, z: -120, r: 52, accent: '#00f0ff', hex: 0x00f0ff,
+      name: 'AIRPORT ATOLL', theme: 'lighthouse', x: 1190, z: -120, r: 52, accent: '#00f0ff', hex: 0x00f0ff,
       beachMat: new THREE.MeshStandardMaterial({ map: sandTex, roughness: 0.9 }),
       hillMat: new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.85 })
     },
@@ -765,12 +764,8 @@ export function buildSouthZone(scene, world) {
     scene.add(foam);
     foamRings.push({ mesh: foam, phase: Math.random() * Math.PI * 2 });
 
-    // --- UNIQUE SUBSTANCE & ANIMATION PER ISLAND ---
     if (cfg.theme === 'lighthouse') {
-      const tower = new THREE.Mesh(
-        new THREE.CylinderGeometry(2.0, 3.2, 18, 10),
-        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 })
-      );
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 3.2, 18, 10), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 }));
       tower.position.set(cfg.x, 13, cfg.z);
       const stripe = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.75, 4.5, 10), new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
       stripe.position.set(cfg.x, 13, cfg.z);
@@ -796,15 +791,9 @@ export function buildSouthZone(scene, world) {
         animatedPalms.push({ grp: palmGrp, phase: a });
       }
     } else if (cfg.theme === 'volcano') {
-      const cone = new THREE.Mesh(
-        new THREE.ConeGeometry(cfg.r * 0.44, 16, 12, 1, true),
-        new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.92, side: THREE.DoubleSide })
-      );
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(cfg.r * 0.44, 16, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.92, side: THREE.DoubleSide }));
       cone.position.set(cfg.x, 13, cfg.z);
-      const lavaPool = new THREE.Mesh(
-        new THREE.CylinderGeometry(8.5, 8.5, 0.8, 14),
-        new THREE.MeshBasicMaterial({ color: 0xf97316 })
-      );
+      const lavaPool = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 8.5, 0.8, 14), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
       lavaPool.position.set(cfg.x, 15.2, cfg.z);
       scene.add(cone, lavaPool);
 
@@ -817,15 +806,12 @@ export function buildSouthZone(scene, world) {
         volcanoEmbers.push({ mesh: ember, baseX: cfg.x, baseZ: cfg.z, speed: 5 + (e % 4) * 2.2, phase: e * 1.1 });
       }
     } else if (cfg.theme === 'tropical') {
-      // Windmill + Tiki Cabanas + Swaying Palms
       const millTower = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.5, 16, 8), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.6 }));
       millTower.position.set(cfg.x, 13, cfg.z);
       const blades = new THREE.Group();
       blades.position.set(cfg.x, 19.5, cfg.z + 1.8);
       const bladeMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 });
-      const b1 = new THREE.Mesh(new THREE.BoxGeometry(14, 1.1, 0.2), bladeMat);
-      const b2 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 14, 0.2), bladeMat);
-      blades.add(b1, b2);
+      blades.add(new THREE.Mesh(new THREE.BoxGeometry(14, 1.1, 0.2), bladeMat), new THREE.Mesh(new THREE.BoxGeometry(1.1, 14, 0.2), bladeMat));
       scene.add(millTower, blades);
       windmills.push(blades);
 
@@ -840,10 +826,7 @@ export function buildSouthZone(scene, world) {
         animatedPalms.push({ grp: palmGrp, phase: a });
       }
     } else if (cfg.theme === 'crystal') {
-      const core = new THREE.Mesh(
-        new THREE.OctahedronGeometry(5.5, 0),
-        new THREE.MeshBasicMaterial({ color: 0xff2a85 })
-      );
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(5.5, 0), new THREE.MeshBasicMaterial({ color: 0xff2a85 }));
       core.position.set(cfg.x, 14, cfg.z);
       scene.add(core);
       crystalOrbiters.push({ mesh: core, cx: cfg.x, cz: cfg.z, r: 0, baseY: 14, speed: 1.2, phase: 0 });
@@ -851,12 +834,13 @@ export function buildSouthZone(scene, world) {
       const shardGeo = new THREE.OctahedronGeometry(2.4, 0);
       const shardMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
       for (let k = 0; k < 6; k++) {
+        const phase = (k / 6) * Math.PI * 2;
         const shard = new THREE.Mesh(shardGeo, k % 2 === 0 ? shardMat : neonPink);
+        shard.position.set(cfg.x + Math.cos(phase) * 22, 12, cfg.z + Math.sin(phase) * 22);
         scene.add(shard);
-        crystalOrbiters.push({ mesh: shard, cx: cfg.x, cz: cfg.z, r: 22, baseY: 12, speed: 0.75, phase: (k / 6) * Math.PI * 2 });
+        crystalOrbiters.push({ mesh: shard, cx: cfg.x, cz: cfg.z, r: 22, baseY: 12, speed: 0.75, phase });
       }
     } else if (cfg.theme === 'frost') {
-      // Ice Spires + Rotating Aurora Rings
       const iceMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.15, metalness: 0.5 });
       for (let s = 0; s < 5; s++) {
         const a = (s / 5) * Math.PI * 2;
@@ -864,10 +848,7 @@ export function buildSouthZone(scene, world) {
         spire.position.set(cfg.x + Math.cos(a) * 18, 9, cfg.z + Math.sin(a) * 18);
         scene.add(spire);
       }
-      const aurora = new THREE.Mesh(
-        new THREE.TorusGeometry(20, 1.1, 8, 28),
-        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 })
-      );
+      const aurora = new THREE.Mesh(new THREE.TorusGeometry(20, 1.1, 8, 28), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.72 }));
       aurora.position.set(cfg.x, 18, cfg.z);
       aurora.rotation.x = Math.PI / 2.4;
       scene.add(aurora);
@@ -880,12 +861,11 @@ export function buildSouthZone(scene, world) {
     const dockZ = cfg.z + Math.cos(toCenterAngle) * dockDist;
 
     const dock = new THREE.Mesh(sharedDockGeo, woodMat);
-    dock.position.set(dockX, 0.6, dockZ); // Top face = +1.10
+    dock.position.set(dockX, 0.6, dockZ);
     dock.rotation.y = toCenterAngle;
     scene.add(dock);
 
-    // Non-inverted double-sided island sign
-    const islSignTex = createIslandSignTex(cfg.name, 'DELIVER PACKAGE (5s HOLD)', cfg.accent);
+    const islSignTex = createIslandSignTex(cfg.name, 'STOP HERE TO DROP PACKAGE (5s)', cfg.accent);
     const islSignFront = new THREE.Mesh(sharedSignGeo, new THREE.MeshBasicMaterial({ map: islSignTex, side: THREE.FrontSide }));
     const signX = cfg.x + Math.sin(toCenterAngle) * (cfg.r - 4);
     const signZ = cfg.z + Math.cos(toCenterAngle) * (cfg.r - 4);
@@ -895,8 +875,6 @@ export function buildSouthZone(scene, world) {
     islSignBack.position.set(signX, 8.8, signZ);
     islSignBack.rotation.y = toCenterAngle + Math.PI;
     scene.add(islSignFront, islSignBack);
-
-    world.landmarks.push({ label: 'ISL', x: dockX, z: dockZ, color: cfg.accent });
 
     islands.push({
       name: cfg.name,
@@ -909,18 +887,35 @@ export function buildSouthZone(scene, world) {
     });
   });
 
+  // --- GIANT HIGH-VISIBILITY ISLAND DELIVERY HIGHLIGHTER ---
   const dropGroup = new THREE.Group();
-  const dropRing = new THREE.Mesh(
-    new THREE.RingGeometry(8, 10, 28),
-    new THREE.MeshBasicMaterial({ color: 0x00f0ff, side: THREE.DoubleSide })
+  const dropOuterRing = new THREE.Mesh(
+    new THREE.RingGeometry(18, 23, 36),
+    new THREE.MeshBasicMaterial({ color: 0x00f0ff, side: THREE.DoubleSide, transparent: true, opacity: 0.9, fog: false })
   );
-  dropRing.rotation.x = -Math.PI / 2;
+  dropOuterRing.rotation.x = -Math.PI / 2;
+
+  const dropInnerRing = new THREE.Mesh(
+    new THREE.RingGeometry(9, 13, 32),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.75, fog: false })
+  );
+  dropInnerRing.rotation.x = -Math.PI / 2;
+  dropInnerRing.position.y = 0.08;
+
   const dropBeam = new THREE.Mesh(
-    new THREE.CylinderGeometry(3.0, 3.0, 50, 14, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+    new THREE.CylinderGeometry(8.5, 11.5, 160, 18, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.30, side: THREE.DoubleSide, depthWrite: false, fog: false })
   );
-  dropBeam.position.y = 25;
-  dropGroup.add(dropRing, dropBeam);
+  dropBeam.position.y = 80;
+
+  const dropSkyHalo = new THREE.Mesh(
+    new THREE.TorusGeometry(17, 1.6, 8, 32),
+    new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.92, fog: false })
+  );
+  dropSkyHalo.rotation.x = Math.PI / 2;
+  dropSkyHalo.position.y = 54;
+
+  dropGroup.add(dropOuterRing, dropInnerRing, dropBeam, dropSkyHalo);
   dropGroup.visible = false;
   scene.add(dropGroup);
 
@@ -931,8 +926,9 @@ export function buildSouthZone(scene, world) {
     }
     const isl = islands[idx];
     dropGroup.position.set(isl.dockPos.x, 0.25, isl.dockPos.z);
-    dropRing.material.color.setHex(isl.color);
+    dropOuterRing.material.color.setHex(isl.color);
     dropBeam.material.color.setHex(isl.color);
+    dropSkyHalo.material.color.setHex(isl.color);
     dropGroup.visible = true;
   }
 
@@ -946,9 +942,8 @@ export function buildSouthZone(scene, world) {
     return Math.abs(lx) <= 7.5 && Math.abs(lz) <= 12.0;
   }
 
-  // Exact walkable height on every island dock, beach, and hill!
   function getIslandSurfaceHeight(x, z) {
-    if (x >= 13 && x <= 35 && z >= 602 && z <= 618) return 0.22; // South Pier Wooden Dock
+    if (x >= 13 && x <= 35 && z >= 602 && z <= 618) return 0.22;
     for (const isl of islands) {
       const dist = Math.hypot(x - isl.center.x, z - isl.center.z);
       const r = isl.radius;
@@ -968,12 +963,13 @@ export function buildSouthZone(scene, world) {
     if (x >= -446 && x <= 446 && z >= -446 && z <= 516) return false;
     if (x >= -15 && x <= 15 && z >= 512 && z <= 646) return false;
     if (x >= 13 && x <= 35 && z >= 602 && z <= 618) return false;
-    if (x >= 444 && x <= 564 && z >= -15 && z <= 15) return false;
-    if (x >= 482 && x <= 762 && z >= -195 && z <= 195) return false;
+    if (x >= 444 && x <= 500 && z >= -15 && z <= 15) return false;
+    // Expanded 540m x 760m East International Airport solid ground!
+    if (x >= 482 && x <= 1022 && z >= -380 && z <= 380) return false;
     if (x >= -564 && x <= -444 && z >= -15 && z <= 15) return false;
     if (x >= -1302 && x <= -482 && z >= -480 && z <= 480) return false;
-    if (x >= -15 && x <= 15 && z >= -496 && z <= -444) return false;
-    if (x >= -90 && x <= 90 && z >= -592 && z <= -462) return false;
+    if (x >= -15 && x <= 15 && z >= -512 && z <= -444) return false;
+    if (x >= -210 && x <= 210 && z >= -742 && z <= -462) return false;
     for (const isl of islands) {
       if (Math.hypot(x - isl.center.x, z - isl.center.z) <= isl.radius * 1.04) return false;
       if (isOnIslandDock(x, z, isl)) return false;
@@ -989,6 +985,13 @@ export function buildSouthZone(scene, world) {
     deepWaterTex.offset.y += dt * 0.02;
     shimmerTex.offset.x -= dt * 0.05;
     shimmerTex.offset.y += dt * 0.04;
+
+    if (dropGroup.visible) {
+      const pulse = 1.0 + Math.sin(animTime * 3.5) * 0.14;
+      dropOuterRing.scale.set(pulse, pulse, 1);
+      dropSkyHalo.rotation.z += dt * 1.8;
+      dropSkyHalo.position.y = 54 + Math.sin(animTime * 2.4) * 5.0;
+    }
 
     for (const p of animatedPalms) p.grp.rotation.z = Math.sin(animTime * 1.8 + p.phase) * 0.06;
     for (const f of foamRings) {

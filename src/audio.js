@@ -61,19 +61,38 @@ export class AudioEngine {
     const data = this.noiseBuffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
 
-    // 2. Synthesized Nitro / Futuristic Boost
+    // 2. Synthesized Unique Per-Vehicle Nitro / Boost Layer
     this.nitroOsc = this.ctx.createOscillator();
     this.nitroOsc.type = 'triangle';
     this.nitroOsc.frequency.value = 95;
+
+    this.nitroSubOsc = this.ctx.createOscillator();
+    this.nitroSubOsc.type = 'sine';
+    this.nitroSubOsc.frequency.value = 190;
+
+    this.nitroLfo = this.ctx.createOscillator();
+    this.nitroLfo.type = 'sine';
+    this.nitroLfo.frequency.value = 8;
+    this.nitroLfoGain = this.ctx.createGain();
+    this.nitroLfoGain.gain.value = 0;
+    this.nitroLfo.connect(this.nitroLfoGain);
+    this.nitroLfoGain.connect(this.nitroOsc.frequency);
+
     this.nitroFilter = this.ctx.createBiquadFilter();
     this.nitroFilter.type = 'lowpass';
     this.nitroFilter.frequency.value = 320;
+    this.nitroFilter.Q.value = 1.0;
+
     this.nitroGain = this.ctx.createGain();
     this.nitroGain.gain.value = 0;
+
     this.nitroOsc.connect(this.nitroFilter);
+    this.nitroSubOsc.connect(this.nitroFilter);
     this.nitroFilter.connect(this.nitroGain);
     this.nitroGain.connect(this.master);
     this.nitroOsc.start();
+    this.nitroSubOsc.start();
+    this.nitroLfo.start();
 
     this.nitroNoise = this.ctx.createBufferSource();
     this.nitroNoise.buffer = this.noiseBuffer;
@@ -283,24 +302,41 @@ export class AudioEngine {
     if (profile === 'tank') {
       this.oscCore.type = 'sawtooth';
       this.oscHarmonic.type = 'square';
-    } else if (profile === 'plasma') {
-      // Car 4: Shimmering plasma octave hum
-      this.oscCore.type = 'sine';
+    } else if (profile === 'viper') {
+      this.oscCore.type = 'sawtooth';
       this.oscHarmonic.type = 'triangle';
-      this.engineFilter.Q.value = 2.2;
+      this.engineFilter.Q.value = 1.4;
+    } else if (profile === 'volt' || profile === 'electric') {
+      this.oscCore.type = 'sine';
+      this.oscHarmonic.type = 'sine';
+      this.engineFilter.Q.value = 2.0;
+    } else if (profile === 'plasma') {
+      this.oscCore.type = 'triangle';
+      this.oscHarmonic.type = 'sawtooth';
+      this.engineFilter.Q.value = 3.2;
     } else if (profile === 'quantum') {
-      // Car 5: Sci-fi fifth-interval hover turbine
       this.oscCore.type = 'triangle';
       this.oscHarmonic.type = 'sine';
-      this.engineFilter.Q.value = 1.8;
+      this.engineFilter.Q.value = 2.4;
     } else if (profile === 'hyperion') {
-      // Car 6: Deep cyberpunk sub-bass warp engine
       this.oscCore.type = 'sawtooth';
-      this.oscHarmonic.type = 'sine';
-      this.engineFilter.Q.value = 2.6;
-    } else if (profile === 'v10' || profile === 'electric') {
+      this.oscHarmonic.type = 'square';
+      this.engineFilter.Q.value = 2.8;
+    } else if (profile === 'prop_plane') {
+      // Starter Prop Plane: Deep radial piston-propeller thrum
+      this.oscCore.type = 'sawtooth';
+      this.oscHarmonic.type = 'triangle';
+      this.engineFilter.Q.value = 1.6;
+    } else if (profile === 'valkyrie_jet') {
+      // Valkyrie Jet Mk-II: Dual-spool twin-afterburner turbojet
+      this.oscCore.type = 'triangle';
+      this.oscHarmonic.type = 'sawtooth';
+      this.engineFilter.Q.value = 2.2;
+    } else if (profile === 'stealth_jet') {
+      // Apex Stealth Jet: High-frequency scramjet pulse
       this.oscCore.type = 'sine';
-      this.oscHarmonic.type = 'sine';
+      this.oscHarmonic.type = 'triangle';
+      this.engineFilter.Q.value = 3.0;
     } else if (profile === 'jet' || profile === 'heli') {
       this.oscCore.type = 'sine';
       this.oscHarmonic.type = 'triangle';
@@ -364,6 +400,7 @@ export class AudioEngine {
       this.heliMasterGain.gain.setTargetAtTime(0, now, 0.1);
       this.nitroGain.gain.setTargetAtTime(0, now, 0.08);
       this.nitroNoiseGain.gain.setTargetAtTime(0, now, 0.08);
+      this.nitroLfoGain.gain.setTargetAtTime(0, now, 0.08);
       if (this.wasBoosting) {
         this._stopBoostRoar();
         this.wasBoosting = false;
@@ -374,21 +411,119 @@ export class AudioEngine {
     this._applyProfileCharacter(profile);
     const clamped = Math.min(1, Math.max(0, speedNorm));
 
-    if (profile === 'jet') {
+    // --- 4 DISTINCT AIRCRAFT ENGINE & BOOST AUDIO PROFILES ---
+    if (profile === 'prop_plane' || profile === 'jet' || profile === 'valkyrie_jet' || profile === 'stealth_jet') {
       this.heliMasterGain.gain.setTargetAtTime(0, now, 0.08);
       this.screechGain.gain.setTargetAtTime(0, now, 0.08);
-      this.nitroGain.gain.setTargetAtTime(0, now, 0.08);
-      this.nitroNoiseGain.gain.setTargetAtTime(0, now, 0.08);
       if (this.wasBoosting) { this._stopBoostRoar(); this.wasBoosting = false; }
 
-      const turbineFreq = 140 + clamped * 160 + (boosting ? 90 : 0);
-      this.oscCore.frequency.setTargetAtTime(turbineFreq, now, 0.08);
-      this.oscHarmonic.frequency.setTargetAtTime(turbineFreq * 2.02, now, 0.08);
-      this.engineFilter.frequency.setTargetAtTime(boosting ? 950 : 480, now, 0.08);
-      this.engineGain.gain.setTargetAtTime(0.06 + clamped * 0.06 + (boosting ? 0.05 : 0), now, 0.08);
+      if (profile === 'prop_plane') {
+        // Starter Prop Plane: Rhythmic radial propeller thump + supercharged prop boost
+        const propFreq = 54 + clamped * 68 + (boosting ? 34 : 0);
+        this.oscCore.frequency.setTargetAtTime(propFreq, now, 0.08);
+        this.oscHarmonic.frequency.setTargetAtTime(propFreq * 1.5, now, 0.08);
+        this.engineFilter.frequency.setTargetAtTime(boosting ? 460 : 210 + clamped * 160, now, 0.08);
+        this.engineGain.gain.setTargetAtTime(0.09 + clamped * 0.08, now, 0.08);
 
-      this.jetFilter.frequency.setTargetAtTime(boosting ? 900 : 320 + clamped * 350, now, 0.08);
-      this.jetGain.gain.setTargetAtTime(0.12 + clamped * 0.25 + (boosting ? 0.35 : 0), now, 0.08);
+        this.jetFilter.frequency.setTargetAtTime(boosting ? 420 : 190 + clamped * 160, now, 0.08);
+        this.jetGain.gain.setTargetAtTime(0.10 + clamped * 0.18 + (boosting ? 0.24 : 0), now, 0.08);
+
+        if (boosting) {
+          this.nitroOsc.type = 'sawtooth';
+          this.nitroSubOsc.type = 'triangle';
+          this.nitroOsc.frequency.setTargetAtTime(112 + clamped * 55, now, 0.08);
+          this.nitroSubOsc.frequency.setTargetAtTime(56 + clamped * 28, now, 0.08);
+          this.nitroLfo.frequency.setTargetAtTime(24, now, 0.08);
+          this.nitroLfoGain.gain.setTargetAtTime(14, now, 0.08);
+          this.nitroFilter.frequency.setTargetAtTime(420, now, 0.08);
+          this.nitroGain.gain.setTargetAtTime(0.16, now, 0.08);
+          this.nitroNoiseGain.gain.setTargetAtTime(0.18, now, 0.08);
+        } else {
+          this.nitroGain.gain.setTargetAtTime(0, now, 0.08);
+          this.nitroNoiseGain.gain.setTargetAtTime(0, now, 0.08);
+          this.nitroLfoGain.gain.setTargetAtTime(0, now, 0.08);
+        }
+      } else if (profile === 'valkyrie_jet') {
+        // Valkyrie Jet Mk-II: Twin-spool military turbofan + cracking dual-afterburner roar
+        const turbineFreq = 115 + clamped * 145 + (boosting ? 75 : 0);
+        this.oscCore.frequency.setTargetAtTime(turbineFreq, now, 0.08);
+        this.oscHarmonic.frequency.setTargetAtTime(turbineFreq * 1.498, now, 0.08);
+        this.engineFilter.frequency.setTargetAtTime(boosting ? 840 : 390 + clamped * 220, now, 0.08);
+        this.engineGain.gain.setTargetAtTime(0.07 + clamped * 0.07, now, 0.08);
+
+        this.jetFilter.frequency.setTargetAtTime(boosting ? 760 : 280 + clamped * 320, now, 0.08);
+        this.jetGain.gain.setTargetAtTime(0.14 + clamped * 0.26 + (boosting ? 0.36 : 0), now, 0.08);
+
+        if (boosting) {
+          this.nitroOsc.type = 'sawtooth';
+          this.nitroSubOsc.type = 'square';
+          this.nitroOsc.frequency.setTargetAtTime(92 + clamped * 78, now, 0.08);
+          this.nitroSubOsc.frequency.setTargetAtTime(46 + clamped * 39, now, 0.08);
+          this.nitroLfo.frequency.setTargetAtTime(16, now, 0.08);
+          this.nitroLfoGain.gain.setTargetAtTime(10, now, 0.08);
+          this.nitroFilter.frequency.setTargetAtTime(360, now, 0.08);
+          this.nitroGain.gain.setTargetAtTime(0.18, now, 0.08);
+          this.nitroNoiseFilter.frequency.setTargetAtTime(640, now, 0.08);
+          this.nitroNoiseGain.gain.setTargetAtTime(0.28, now, 0.08);
+        } else {
+          this.nitroGain.gain.setTargetAtTime(0, now, 0.08);
+          this.nitroNoiseGain.gain.setTargetAtTime(0, now, 0.08);
+          this.nitroLfoGain.gain.setTargetAtTime(0, now, 0.08);
+        }
+      } else if (profile === 'stealth_jet') {
+        // Apex Stealth Jet: High-tech scramjet turbine + supersonic sonic-boom boost
+        const stealthFreq = 190 + clamped * 210 + (boosting ? 130 : 0);
+        this.oscCore.frequency.setTargetAtTime(stealthFreq, now, 0.08);
+        this.oscHarmonic.frequency.setTargetAtTime(stealthFreq * 2.5, now, 0.08);
+        this.engineFilter.frequency.setTargetAtTime(boosting ? 1350 : 620 + clamped * 340, now, 0.08);
+        this.engineGain.gain.setTargetAtTime(0.06 + clamped * 0.06, now, 0.08);
+
+        this.jetFilter.frequency.setTargetAtTime(boosting ? 1150 : 440 + clamped * 420, now, 0.08);
+        this.jetGain.gain.setTargetAtTime(0.12 + clamped * 0.24 + (boosting ? 0.34 : 0), now, 0.08);
+
+        if (boosting) {
+          this.nitroOsc.type = 'sine';
+          this.nitroSubOsc.type = 'sawtooth';
+          this.nitroOsc.frequency.setTargetAtTime(340 + clamped * 280, now, 0.08);
+          this.nitroSubOsc.frequency.setTargetAtTime(68 + clamped * 52, now, 0.08);
+          this.nitroLfo.frequency.setTargetAtTime(9, now, 0.08);
+          this.nitroLfoGain.gain.setTargetAtTime(22, now, 0.08);
+          this.nitroFilter.frequency.setTargetAtTime(1100, now, 0.08);
+          this.nitroGain.gain.setTargetAtTime(0.17, now, 0.08);
+          this.nitroNoiseFilter.frequency.setTargetAtTime(1250, now, 0.08);
+          this.nitroNoiseGain.gain.setTargetAtTime(0.24, now, 0.08);
+        } else {
+          this.nitroGain.gain.setTargetAtTime(0, now, 0.08);
+          this.nitroNoiseGain.gain.setTargetAtTime(0, now, 0.08);
+          this.nitroLfoGain.gain.setTargetAtTime(0, now, 0.08);
+        }
+      } else {
+        // Raptor Fighter Jet ('jet'): Crisp supersonic fighter whine + plasma afterburner
+        const turbineFreq = 145 + clamped * 165 + (boosting ? 95 : 0);
+        this.oscCore.frequency.setTargetAtTime(turbineFreq, now, 0.08);
+        this.oscHarmonic.frequency.setTargetAtTime(turbineFreq * 2.02, now, 0.08);
+        this.engineFilter.frequency.setTargetAtTime(boosting ? 980 : 480, now, 0.08);
+        this.engineGain.gain.setTargetAtTime(0.06 + clamped * 0.06, now, 0.08);
+
+        this.jetFilter.frequency.setTargetAtTime(boosting ? 920 : 330 + clamped * 360, now, 0.08);
+        this.jetGain.gain.setTargetAtTime(0.13 + clamped * 0.25 + (boosting ? 0.35 : 0), now, 0.08);
+
+        if (boosting) {
+          this.nitroOsc.type = 'triangle';
+          this.nitroSubOsc.type = 'sine';
+          this.nitroOsc.frequency.setTargetAtTime(240 + clamped * 180, now, 0.08);
+          this.nitroSubOsc.frequency.setTargetAtTime(120 + clamped * 90, now, 0.08);
+          this.nitroLfo.frequency.setTargetAtTime(12, now, 0.08);
+          this.nitroLfoGain.gain.setTargetAtTime(16, now, 0.08);
+          this.nitroFilter.frequency.setTargetAtTime(780, now, 0.08);
+          this.nitroGain.gain.setTargetAtTime(0.15, now, 0.08);
+          this.nitroNoiseGain.gain.setTargetAtTime(0.20, now, 0.08);
+        } else {
+          this.nitroGain.gain.setTargetAtTime(0, now, 0.08);
+          this.nitroNoiseGain.gain.setTargetAtTime(0, now, 0.08);
+          this.nitroLfoGain.gain.setTargetAtTime(0, now, 0.08);
+        }
+      }
       return;
     }
 
@@ -397,6 +532,7 @@ export class AudioEngine {
       this.screechGain.gain.setTargetAtTime(0, now, 0.08);
       this.nitroGain.gain.setTargetAtTime(0, now, 0.08);
       this.nitroNoiseGain.gain.setTargetAtTime(0, now, 0.08);
+      this.nitroLfoGain.gain.setTargetAtTime(0, now, 0.08);
       if (this.wasBoosting) { this._stopBoostRoar(); this.wasBoosting = false; }
 
       this.oscCore.frequency.setTargetAtTime(68 + clamped * 24 + (boosting ? 18 : 0), now, 0.08);
@@ -416,6 +552,7 @@ export class AudioEngine {
       this.screechGain.gain.setTargetAtTime(0, now, 0.08);
       this.nitroGain.gain.setTargetAtTime(0, now, 0.08);
       this.nitroNoiseGain.gain.setTargetAtTime(0, now, 0.08);
+      this.nitroLfoGain.gain.setTargetAtTime(0, now, 0.08);
       if (this.wasBoosting) { this._stopBoostRoar(); this.wasBoosting = false; }
 
       const dieselFreq = 26 + clamped * 32;
@@ -435,30 +572,31 @@ export class AudioEngine {
     let cutoff = 140 + clamped * 140;
     let cruiseGain = 0.055 + clamped * 0.035;
 
-    if (profile === 'v10') {
-      baseFreq = 42 + clamped * 44;
-      cutoff = 120 + clamped * 100;
-      cruiseGain = 0.04 + clamped * 0.025;
-    } else if (profile === 'electric') {
-      baseFreq = 46 + clamped * 40;
+    if (profile === 'viper') {
+      baseFreq = 38 + clamped * 66;
       harmonicMult = 1.25;
-      cutoff = 110 + clamped * 90;
-      cruiseGain = 0.032 + clamped * 0.02;
+      cutoff = 155 + clamped * 230;
+      cruiseGain = 0.052 + clamped * 0.038;
+    } else if (profile === 'volt' || profile === 'electric') {
+      baseFreq = 85 + clamped * 175;
+      harmonicMult = 2.5;
+      cutoff = 260 + clamped * 440;
+      cruiseGain = 0.036 + clamped * 0.026;
     } else if (profile === 'plasma') {
-      baseFreq = 54 + clamped * 62;
-      harmonicMult = 2.0;
-      cutoff = 170 + clamped * 220;
-      cruiseGain = 0.045 + clamped * 0.03;
+      baseFreq = 62 + clamped * 88;
+      harmonicMult = 2.01;
+      cutoff = 210 + clamped * 320;
+      cruiseGain = 0.044 + clamped * 0.032;
     } else if (profile === 'quantum') {
-      baseFreq = 68 + clamped * 68;
+      baseFreq = 104 + clamped * 110;
       harmonicMult = 1.498;
-      cutoff = 200 + clamped * 260;
-      cruiseGain = 0.04 + clamped * 0.028;
+      cutoff = 280 + clamped * 360;
+      cruiseGain = 0.042 + clamped * 0.028;
     } else if (profile === 'hyperion') {
-      baseFreq = 36 + clamped * 48;
+      baseFreq = 31 + clamped * 46;
       harmonicMult = 0.5;
-      cutoff = 105 + clamped * 145;
-      cruiseGain = 0.058 + clamped * 0.035;
+      cutoff = 115 + clamped * 195;
+      cruiseGain = 0.062 + clamped * 0.038;
     }
 
     this.oscCore.frequency.setTargetAtTime(baseFreq, now, 0.09);
@@ -469,40 +607,79 @@ export class AudioEngine {
     const targetEngineGain = boosting && hasSample ? 0.008 : cruiseGain;
     this.engineGain.gain.setTargetAtTime(targetEngineGain, now, 0.09);
 
-    // Custom Synthesized Futuristic Boost Sounds
     if (boosting && !hasSample) {
-      if (profile === 'plasma') {
+      if (profile === 'viper') {
+        this.nitroOsc.type = 'sawtooth';
+        this.nitroSubOsc.type = 'square';
+        this.nitroOsc.frequency.setTargetAtTime(84 + clamped * 96, now, 0.08);
+        this.nitroSubOsc.frequency.setTargetAtTime(42 + clamped * 48, now, 0.08);
+        this.nitroLfo.frequency.setTargetAtTime(18, now, 0.1);
+        this.nitroLfoGain.gain.setTargetAtTime(6, now, 0.1);
+        this.nitroFilter.frequency.setTargetAtTime(340 + clamped * 320, now, 0.09);
+        this.nitroFilter.Q.value = 1.5;
+        this.nitroGain.gain.setTargetAtTime(0.18, now, 0.08);
+        this.nitroNoiseFilter.frequency.setTargetAtTime(520 + clamped * 420, now, 0.09);
+        this.nitroNoiseFilter.Q.value = 1.2;
+        this.nitroNoiseGain.gain.setTargetAtTime(0.24, now, 0.08);
+      } else if (profile === 'volt' || profile === 'electric') {
+        this.nitroOsc.type = 'sine';
+        this.nitroSubOsc.type = 'triangle';
+        this.nitroOsc.frequency.setTargetAtTime(280 + clamped * 360, now, 0.09);
+        this.nitroSubOsc.frequency.setTargetAtTime(560 + clamped * 520, now, 0.09);
+        this.nitroLfo.frequency.setTargetAtTime(4, now, 0.1);
+        this.nitroLfoGain.gain.setTargetAtTime(12, now, 0.1);
+        this.nitroFilter.frequency.setTargetAtTime(980 + clamped * 680, now, 0.09);
+        this.nitroFilter.Q.value = 2.4;
+        this.nitroGain.gain.setTargetAtTime(0.13, now, 0.09);
+        this.nitroNoiseFilter.frequency.setTargetAtTime(1400 + clamped * 700, now, 0.09);
+        this.nitroNoiseFilter.Q.value = 2.2;
+        this.nitroNoiseGain.gain.setTargetAtTime(0.16, now, 0.09);
+      } else if (profile === 'plasma') {
         this.nitroOsc.type = 'triangle';
-        this.nitroOsc.frequency.setTargetAtTime(125 + clamped * 140, now, 0.1);
-        this.nitroFilter.frequency.setTargetAtTime(520 + clamped * 320, now, 0.1);
+        this.nitroSubOsc.type = 'sawtooth';
+        this.nitroOsc.frequency.setTargetAtTime(155 + clamped * 190, now, 0.09);
+        this.nitroSubOsc.frequency.setTargetAtTime(310 + clamped * 380, now, 0.09);
+        this.nitroLfo.frequency.setTargetAtTime(14, now, 0.08);
+        this.nitroLfoGain.gain.setTargetAtTime(26, now, 0.08);
+        this.nitroFilter.frequency.setTargetAtTime(640 + clamped * 480, now, 0.09);
+        this.nitroFilter.Q.value = 3.5;
         this.nitroGain.gain.setTargetAtTime(0.16, now, 0.09);
-        this.nitroNoiseFilter.frequency.setTargetAtTime(780 + clamped * 460, now, 0.1);
+        this.nitroNoiseFilter.frequency.setTargetAtTime(920 + clamped * 520, now, 0.09);
+        this.nitroNoiseFilter.Q.value = 1.8;
         this.nitroNoiseGain.gain.setTargetAtTime(0.18, now, 0.09);
       } else if (profile === 'quantum') {
         this.nitroOsc.type = 'sine';
-        this.nitroOsc.frequency.setTargetAtTime(210 + clamped * 180, now, 0.1);
-        this.nitroFilter.frequency.setTargetAtTime(720 + clamped * 420, now, 0.1);
-        this.nitroGain.gain.setTargetAtTime(0.14, now, 0.09);
-        this.nitroNoiseFilter.frequency.setTargetAtTime(1050 + clamped * 520, now, 0.1);
-        this.nitroNoiseGain.gain.setTargetAtTime(0.16, now, 0.09);
+        this.nitroSubOsc.type = 'sine';
+        this.nitroOsc.frequency.setTargetAtTime(220 + clamped * 210, now, 0.1);
+        this.nitroSubOsc.frequency.setTargetAtTime((220 + clamped * 210) * 1.498, now, 0.1);
+        this.nitroLfo.frequency.setTargetAtTime(7.5, now, 0.1);
+        this.nitroLfoGain.gain.setTargetAtTime(18, now, 0.1);
+        this.nitroFilter.frequency.setTargetAtTime(860 + clamped * 540, now, 0.1);
+        this.nitroFilter.Q.value = 2.2;
+        this.nitroGain.gain.setTargetAtTime(0.15, now, 0.09);
+        this.nitroNoiseFilter.frequency.setTargetAtTime(1180 + clamped * 580, now, 0.1);
+        this.nitroNoiseGain.gain.setTargetAtTime(0.15, now, 0.09);
       } else if (profile === 'hyperion') {
         this.nitroOsc.type = 'sawtooth';
-        this.nitroOsc.frequency.setTargetAtTime(88 + clamped * 130, now, 0.1);
-        this.nitroFilter.frequency.setTargetAtTime(340 + clamped * 290, now, 0.1);
-        this.nitroGain.gain.setTargetAtTime(0.18, now, 0.09);
-        this.nitroNoiseFilter.frequency.setTargetAtTime(480 + clamped * 380, now, 0.1);
-        this.nitroNoiseGain.gain.setTargetAtTime(0.24, now, 0.09);
-      } else if (profile === 'electric') {
-        this.nitroOsc.type = 'sine';
-        this.nitroOsc.frequency.setTargetAtTime(140 + clamped * 120, now, 0.12);
-        this.nitroFilter.frequency.setTargetAtTime(420 + clamped * 260, now, 0.12);
-        this.nitroGain.gain.setTargetAtTime(0.14, now, 0.1);
-        this.nitroNoiseFilter.frequency.setTargetAtTime(650 + clamped * 400, now, 0.12);
-        this.nitroNoiseGain.gain.setTargetAtTime(0.16, now, 0.1);
+        this.nitroSubOsc.type = 'sawtooth';
+        this.nitroOsc.frequency.setTargetAtTime(64 + clamped * 88, now, 0.09);
+        this.nitroSubOsc.frequency.setTargetAtTime(32 + clamped * 44, now, 0.09);
+        this.nitroLfo.frequency.setTargetAtTime(11, now, 0.1);
+        this.nitroLfoGain.gain.setTargetAtTime(9, now, 0.1);
+        this.nitroFilter.frequency.setTargetAtTime(280 + clamped * 260, now, 0.09);
+        this.nitroFilter.Q.value = 2.6;
+        this.nitroGain.gain.setTargetAtTime(0.20, now, 0.08);
+        this.nitroNoiseFilter.frequency.setTargetAtTime(360 + clamped * 320, now, 0.09);
+        this.nitroNoiseFilter.Q.value = 0.85;
+        this.nitroNoiseGain.gain.setTargetAtTime(0.28, now, 0.08);
       } else {
         this.nitroOsc.type = 'sawtooth';
+        this.nitroSubOsc.type = 'triangle';
         this.nitroOsc.frequency.setTargetAtTime(72 + clamped * 68, now, 0.1);
+        this.nitroSubOsc.frequency.setTargetAtTime(144 + clamped * 136, now, 0.1);
+        this.nitroLfoGain.gain.setTargetAtTime(0, now, 0.1);
         this.nitroFilter.frequency.setTargetAtTime(260 + clamped * 180, now, 0.1);
+        this.nitroFilter.Q.value = 1.0;
         this.nitroGain.gain.setTargetAtTime(0.16, now, 0.09);
         this.nitroNoiseFilter.frequency.setTargetAtTime(380 + clamped * 280, now, 0.1);
         this.nitroNoiseGain.gain.setTargetAtTime(0.22, now, 0.09);
@@ -510,6 +687,7 @@ export class AudioEngine {
     } else {
       this.nitroGain.gain.setTargetAtTime(0, now, 0.09);
       this.nitroNoiseGain.gain.setTargetAtTime(0, now, 0.09);
+      this.nitroLfoGain.gain.setTargetAtTime(0, now, 0.09);
     }
 
     if (boosting && hasSample && !this.wasBoosting) this._startBoostRoar(boostUrl);
