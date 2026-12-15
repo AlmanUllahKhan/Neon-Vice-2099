@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEON VICE 2099 — 3D Open World</title>
+  <script type="module" crossorigin src="/Neon-Vice-2099/assets/index-OseTzV90.js"></script>
+  <link rel="stylesheet" crossorigin href="/Neon-Vice-2099/assets/index-BchZQFwQ.css">
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Start Screen -->
+  <div id="start-screen">
+    <div class="title-box">
+      <div class="tag">OPEN WORLD SANDBOX</div>
+      <h1>NEON VICE <span>2099</span></h1>
+      <p>Click to lock camera & start audio engine. Press <b>ESC</b> anytime to free your cursor.</p>
+      <div class="key-grid">
+        <div><b>WASD</b> Move / Drive</div>
+        <div><b>MOUSE</b> Orbit Camera</div>
+        <div><b>F</b> Enter / Exit Car</div>
+        <div><b>SHIFT</b> Sprint / Plasma Boost</div>
+        <div><b>SPACE</b> Handbrake Drift</div>
+        <div><b>R </b> Synth Radio </div>
+      </div>
+      <button id="btn-start">ENTER CITY</button>
+    </div>
+  </div>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hidden">
+    <!-- Top Right City Status -->
+    <div id="top-right">
+      <div class="hud-chip" id="mode-badge">ON FOOT</div>
+      <div class="hud-chip radio" id="radio-badge">RADIO: OFF [R]</div>
+    </div>
+
+    <!-- Bottom Left GTA-style Radar -->
+    <div id="minimap-wrap">
+      <canvas id="minimap" width="170" height="170"></canvas>
+      <div class="compass-n">N</div>
+    </div>
+
+    <!-- Interaction Prompt -->
+    <div id="interact-prompt" class="hidden">Press <b>[F]</b> to Enter Cybercar</div>
+
+    <!-- Bottom Right Digital Speedometer (visible in car) -->
+    <div id="speedo" class="hidden">
+      <div class="speed-val" id="speed-num">0</div>
+      <div class="speed-unit">KM/H</div>
+      <div class="nitro-bar">
+        <div id="nitro-fill"></div>
+      </div>
+      <div class="nitro-label">PLASMA NITRO</div>
+    </div>
+  </div>
+
+</body>
+</html>
