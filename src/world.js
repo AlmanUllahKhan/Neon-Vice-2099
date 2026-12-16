@@ -1258,7 +1258,6 @@ function buildMultiFloorParkingComplex(scene, colliders, mapStructures, surfaceZ
     floorH: FLOOR_H
   };
 }
-
 export function buildCityWorld(scene, renderer, opts = {}) {
   const isMobile = !!opts.isMobile;
   const colliders = [];
@@ -1540,13 +1539,6 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   ];
   const buildingMats = cityTexes.map((tex) => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.28, metalness: 0.48 }));
 
-  const billboardMats = [
-    new THREE.MeshBasicMaterial({ map: createBillboardTex('CYBER COLA', 'ZERO SUGAR • MAX NITRO', '#0f172a', '#0284c7', '#00f0ff'), side: THREE.DoubleSide }),
-    new THREE.MeshBasicMaterial({ map: createBillboardTex('NEON DRIFT', 'PRESS [M] FOR MISSIONS', '#3b0764', '#be185d', '#f472b6'), side: THREE.DoubleSide }),
-    new THREE.MeshBasicMaterial({ map: createBillboardTex('HQ DEALERSHIP', 'BUY CARS INSIDE HQ [B]', '#18181b', '#b45309', '#facc15'), side: THREE.DoubleSide }),
-    new THREE.MeshBasicMaterial({ map: createBillboardTex('NORTH AUTO DEPOT', 'PRESS [E] TO DELIVER', '#0f172a', '#047857', '#10b981'), side: THREE.DoubleSide })
-  ];
-  const billboardGeo = new THREE.PlaneGeometry(14, 7);
   const neonTrimMats = [
     new THREE.MeshBasicMaterial({ color: 0x00f0ff }),
     new THREE.MeshBasicMaterial({ color: 0xe879f9 }),
@@ -2336,7 +2328,8 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     deliveryTargetGroup.visible = true;
     buildFixedStageTrail(fromCargo && st.fromCargoPath ? st.fromCargoPath : st.fixedPath);
   }
-    // --- 4. NEON VICE GRAND PRIX STADIUM (WEST) — 14-TURN WIDE CIRCUIT + SOLID ANTI-CHEAT BORDERS ---
+
+  // --- 4. NEON VICE GRAND PRIX STADIUM (WEST) — 14-TURN WIDE CIRCUIT + SOLID ANTI-CHEAT BORDERS ---
   const trackApron = new THREE.Mesh(
     new THREE.BoxGeometry(820, 0.4, 960),
     new THREE.MeshStandardMaterial({ color: 0x090d1a, roughness: 0.85, metalness: 0.15 })
@@ -2783,7 +2776,6 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   raceGate.add(new THREE.Mesh(new THREE.TorusGeometry(22, 0.9, 8, 28, Math.PI), new THREE.MeshBasicMaterial({ color: 0xffbe0b })));
   raceGate.visible = false;
   scene.add(raceGate);
-
   // =========================================================================
   // 5. NEON VICE INTERNATIONAL AIRPORT (EAST: 540m x 760m)
   // =========================================================================
@@ -3445,7 +3437,6 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   const coneDecoItems = [[], [], [], []];
   const spireItems = [[], [], [], []];
   const haloItems = [[], [], [], []];
-  const billboardItems = [[], [], [], []];
 
   const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
   const unitCylGeo = new THREE.CylinderGeometry(0.86, 1, 1, 16);
@@ -3461,7 +3452,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     lampIdx++;
   }
 
-  function addStyledBuilding(cx, cz, w, depth, h, idx, isDowntown, allowBillboard = true, flatHelipadName = null, elevX = 0, elevZ = 0) {
+  function addStyledBuilding(cx, cz, w, depth, h, idx, isDowntown, flatHelipadName = null, elevX = 0, elevZ = 0) {
     const matIdx = idx % buildingMats.length;
     const trimIdx = idx % neonTrimMats.length;
     const mat = buildingMats[matIdx];
@@ -3497,17 +3488,6 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     tower.receiveShadow = !isMobile;
     scene.add(freezeStatic(tower));
 
-    if (allowBillboard && isDowntown && archStyle !== 2 && w >= 18 && depth >= 18) {
-      const bm = idx % billboardMats.length;
-      if (idx % 3 === 0) {
-        decoRefs.push({ pool: 'billboard', c: bm, i: billboardItems[bm].length });
-        billboardItems[bm].push({ x: cx, y: Math.min(h - 6, 18), z: cz - depth / 2 - 0.25, rotY: Math.PI });
-      } else if (idx % 3 === 1) {
-        decoRefs.push({ pool: 'billboard', c: bm, i: billboardItems[bm].length });
-        billboardItems[bm].push({ x: cx + w / 2 + 0.25, y: Math.min(h - 6, 18), z: cz, rotY: Math.PI / 2 });
-      }
-    }
-
     colliders.push(col);
     buildings.push({ mesh: tower, collider: col, hp: 2, destroyed: false, collapsing: false, decoRefs, decoCleared: false });
   }
@@ -3538,19 +3518,19 @@ export function buildCityWorld(scene, renderer, opts = {}) {
       if (alleyAxis === 'z' && !heliName) {
         const subW = (swW - ALLEY_WIDTH) / 2;
         sidewalkItems.push({ x: minX + subW / 2, z: swCZ, w: subW, d: swD }, { x: maxX - subW / 2, z: swCZ, w: subW, d: swD });
-        addStyledBuilding(minX + subW / 2, swCZ, Math.max(9, subW - 3.2), Math.max(14, swD - 4.5), 22 + ((bIdx * 13) % 36), bIdx, isDowntown, false);
-        addStyledBuilding(maxX - subW / 2, swCZ, Math.max(9, subW - 3.2), Math.max(14, swD - 4.5), 26 + ((bIdx * 17) % 42), bIdx + 1, isDowntown, false);
+        addStyledBuilding(minX + subW / 2, swCZ, Math.max(9, subW - 3.2), Math.max(14, swD - 4.5), 22 + ((bIdx * 13) % 36), bIdx, isDowntown);
+        addStyledBuilding(maxX - subW / 2, swCZ, Math.max(9, subW - 3.2), Math.max(14, swD - 4.5), 26 + ((bIdx * 17) % 42), bIdx + 1, isDowntown);
       } else if (alleyAxis === 'x' && !heliName) {
         const subD = (swD - ALLEY_WIDTH) / 2;
         sidewalkItems.push({ x: swCX, z: minZ + subD / 2, w: swW, d: subD }, { x: swCX, z: maxZ - subD / 2, w: swW, d: subD });
-        addStyledBuilding(swCX, minZ + subD / 2, Math.max(14, swW - 4.5), Math.max(9, subD - 3.2), 20 + ((bIdx * 11) % 34), bIdx, isDowntown, false);
-        addStyledBuilding(swCX, maxZ - subD / 2, Math.max(14, swW - 4.5), Math.max(9, subD - 3.2), 28 + ((bIdx * 19) % 40), bIdx + 1, isDowntown, false);
+        addStyledBuilding(swCX, minZ + subD / 2, Math.max(14, swW - 4.5), Math.max(9, subD - 3.2), 20 + ((bIdx * 11) % 34), bIdx, isDowntown);
+        addStyledBuilding(swCX, maxZ - subD / 2, Math.max(14, swW - 4.5), Math.max(9, subD - 3.2), 28 + ((bIdx * 19) % 40), bIdx + 1, isDowntown);
       } else {
         sidewalkItems.push({ x: swCX, z: swCZ, w: swW, d: swD });
         const w = Math.min(swW - 4.5, 20 + ((bIdx * 7) % 8));
         const depth = Math.min(swD - 4.5, 20 + ((bIdx * 11) % 8));
         const h = heliName ? 56 : (isDowntown ? 46 + ((bIdx * 19) % 78) : 18 + ((bIdx * 13) % 42));
-        addStyledBuilding(swCX, swCZ, w, depth, h, bIdx, isDowntown, !heliName, heliName, swCX, maxZ - 1.5);
+        addStyledBuilding(swCX, swCZ, w, depth, h, bIdx, isDowntown, heliName, swCX, maxZ - 1.5);
       }
       bIdx++;
     }
@@ -3562,7 +3542,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   sidewalkItems.forEach((s, i) => { dummy.position.set(s.x, 0.10, s.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(s.w, 1, s.d); dummy.updateMatrix(); swInst.setMatrixAt(i, dummy.matrix); });
   swInst.instanceMatrix.needsUpdate = true; scene.add(freezeStatic(swInst));
 
-  const decoPools = { trim: [], boxDeco: [], coneDeco: [], spire: [], halo: [], billboard: [] };
+  const decoPools = { trim: [], boxDeco: [], coneDeco: [], spire: [], halo: [] };
   const unitConeGeo = new THREE.ConeGeometry(1, 1, 4);
   const unitHaloGeo = new THREE.TorusGeometry(1, 0.032, 6, 20);
   unitHaloGeo.rotateX(Math.PI / 2);
@@ -3592,11 +3572,6 @@ export function buildCityWorld(scene, renderer, opts = {}) {
       const inst = new THREE.InstancedMesh(unitHaloGeo, neonTrimMats[c], haloItems[c].length);
       haloItems[c].forEach((t, i) => { dummy.position.set(t.x, t.y, t.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(t.r, t.r, t.r); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix); });
       inst.instanceMatrix.needsUpdate = true; scene.add(freezeStatic(inst)); decoPools.halo[c] = inst;
-    }
-    if (billboardItems[c].length > 0) {
-      const inst = new THREE.InstancedMesh(billboardGeo, billboardMats[c], billboardItems[c].length);
-      billboardItems[c].forEach((t, i) => { dummy.position.set(t.x, t.y, t.z); dummy.rotation.set(0, t.rotY, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix); });
-      inst.instanceMatrix.needsUpdate = true; scene.add(freezeStatic(inst)); decoPools.billboard[c] = inst;
     }
   }
 
@@ -4198,4 +4173,3 @@ export function resolveBuildingCollision(pos, radius, colliders) {
   }
   return hit;
 }
-

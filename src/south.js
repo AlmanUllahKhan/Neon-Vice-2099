@@ -184,7 +184,7 @@ export class Watercraft {
     this.isWatercraft = true;
     this.isAircraft = false;
     this.isTank = false;
-    this.name = type === 'ship' ? 'Neon Vice Mega Ship' : 'Neon Vice Steamer';
+    this.name = type === 'ship' ? 'Neon Vice Mega Ship' : "Alman's Streamer";
     this.soundProfile = type === 'ship' ? 'tank' : 'quantum';
     this.boostAudioUrl = null;
     this.scene = scene;
@@ -669,7 +669,7 @@ export function buildSouthZone(scene, world) {
   // Compact South Bay Pier (z: 444..560)
   buildArrivalCauseway({
     axis: 'z', start: 444, end: 560, guardEnd: 464, gantryPos: 464,
-    title: 'NEON BAY HARBOR', sub: 'STEAMER DOCK & 5 ISLANDS',
+    title: 'NEON BAY HARBOR', sub: "ALMAN'S STREAMER • 5 ISLANDS",
     accentHex: '#00f0ff', trimMat: neonCyan
   });
 
@@ -698,6 +698,34 @@ export function buildSouthZone(scene, world) {
       scene.add(lamp);
     }
   });
+
+  // Illuminated "ALMAN'S STREAMER" Bay Sign at the Wooden Marina Dock
+  {
+    const baySignTex = createGantrySignTex("ALMAN'S STREAMER", 'MARINA BAY DOCK • PRESS [F] TO BOARD', '#00f0ff');
+    const baySignMat = new THREE.MeshBasicMaterial({ map: baySignTex, side: THREE.FrontSide });
+
+    const signPostL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 8.6, 0.55), pillarMat);
+    signPostL.position.set(17.5, 4.3, 522.4);
+    const signPostR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 8.6, 0.55), pillarMat);
+    signPostR.position.set(31.5, 4.3, 522.4);
+
+    const signBacking = new THREE.Mesh(new THREE.BoxGeometry(15.6, 4.4, 0.4), pillarMat);
+    signBacking.position.set(24.5, 6.8, 522.4);
+
+    const signTopTrim = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.26, 0.52), neonPink);
+    signTopTrim.position.set(24.5, 9.1, 522.4);
+    const signBotTrim = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.26, 0.52), neonCyan);
+    signBotTrim.position.set(24.5, 4.5, 522.4);
+
+    const signFaceFront = new THREE.Mesh(new THREE.PlaneGeometry(15.2, 4.1), baySignMat);
+    signFaceFront.position.set(24.5, 6.8, 522.65);
+
+    const signFaceBack = new THREE.Mesh(new THREE.PlaneGeometry(15.2, 4.1), baySignMat);
+    signFaceBack.position.set(24.5, 6.8, 522.15);
+    signFaceBack.rotation.y = Math.PI;
+
+    scene.add(signPostL, signPostR, signBacking, signTopTrim, signBotTrim, signFaceFront, signFaceBack);
+  }
 
   const buoy = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.14, 8, 16), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
   buoy.rotation.x = Math.PI / 2;
