@@ -4,48 +4,119 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEON VICE 2099 — 3D Open World</title>
-  <script type="module" crossorigin src="/Neon-Vice-2099/assets/index-D4vjbPxe.js"></script>
-  <link rel="stylesheet" crossorigin href="/Neon-Vice-2099/assets/index-BchZQFwQ.css">
+  <script type="module" crossorigin src="/Neon-Vice-2099/assets/index-Chdx2DCq.js"></script>
+  <link rel="stylesheet" crossorigin href="/Neon-Vice-2099/assets/index-BNBbZanZ.css">
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
 
-  <!-- Start Screen -->
+  <!-- Start Screen: Synthwave Grid (Zero Blur) -->
   <div id="start-screen">
-    <div class="title-box">
-      <div class="tag">OPEN WORLD SANDBOX</div>
-      <h1>NEON VICE <span>2099</span></h1>
-      <p>Click to lock camera & start audio engine. Press <b>ESC</b> anytime to free your cursor.</p>
-      <div class="key-grid">
-        <div><b>WASD</b> Move / Drive</div>
-        <div><b>MOUSE</b> Orbit Camera</div>
-        <div><b>F</b> Enter / Exit Car</div>
-        <div><b>SHIFT</b> Sprint / Plasma Boost</div>
-        <div><b>SPACE</b> Handbrake Drift</div>
-        <div><b>R </b> Synth Radio </div>
-      </div>
-      <button id="btn-start">ENTER CITY</button>
+    <div class="start-grid-wrap" aria-hidden="true">
+      <div class="start-grid"></div>
+    </div>
+    <div class="start-orb orb-pink" aria-hidden="true"></div>
+    <div class="start-orb orb-cyan" aria-hidden="true"></div>
+    <div class="start-scanlines" aria-hidden="true"></div>
+
+    <div class="start-shell">
+      <header class="start-topbar">
+        <div class="brand-mark">
+          <span class="status-dot"></span>
+          <span>NEON VICE // SANDBOX</span>
+        </div>
+        <div class="build-meta">
+          <span>3D OPEN WORLD</span>
+          <span class="meta-sep">/</span>
+          <span class="ver-pill">v1.1.2</span>
+        </div>
+      </header>
+
+      <section class="hero-top">
+        <div class="badge-row">
+          <span class="tag">OPEN WORLD SANDBOX</span>
+          <span class="ver-tag">SECTOR 01 — LIVE BUILD</span>
+        </div>
+        <h1 class="hero-title">NEON VICE <span>2099</span></h1>
+        <p class="hero-desc">
+          Drive hypercars across the city, win the West Grand Prix, fly supersonic jets from East Airport, and sail the 5-island Neon Bay. Press <b>ESC</b> anytime to free your cursor.
+        </p>
+      </section>
+
+      <section class="hero-center">
+        <div class="launch-frame">
+          <span class="launch-line"></span>
+          <button id="btn-start" type="button">
+            <span class="btn-label">ENTER CITY</span>
+            <span class="btn-arrow">→</span>
+          </button>
+          <span class="launch-line"></span>
+        </div>
+
+        <div class="zone-strip">
+          <span class="zone-chip z-green">01 PARKING</span>
+          <span class="zone-chip z-pink">02 GRAND PRIX</span>
+          <span class="zone-chip z-cyan">03 AIRPORT</span>
+          <span class="zone-chip z-amber">04 NEON BAY</span>
+        </div>
+      </section>
+
+      <section class="controls-dock">
+        <div class="dock-head">
+          <span>FLIGHT & DRIVE CONTROLS</span>
+          <span class="panel-tag">PC</span>
+        </div>
+        <div class="key-grid">
+          <div class="ctrl-cell"><kbd>WASD</kbd><span>Move / Drive / Fly</span></div>
+          <div class="ctrl-cell"><kbd>MOUSE</kbd><span>Orbit Camera</span></div>
+          <div class="ctrl-cell"><kbd>F</kbd><span>Enter / Exit Vehicle</span></div>
+          <div class="ctrl-cell"><kbd>SHIFT</kbd><span>Sprint / Plasma Boost</span></div>
+          <div class="ctrl-cell"><kbd>SPACE</kbd><span>Brake / Jump / Takeoff</span></div>
+          <div class="ctrl-cell"><kbd>R</kbd><span>Toggle Synth Radio</span></div>
+          <div class="ctrl-cell"><kbd>L</kbd><span>Cycle World Theme</span></div>
+          <div class="ctrl-cell"><kbd>B / M / H</kbd><span>Shop / Missions / Cheats</span></div>
+        </div>
+      </section>
+
+      <footer class="start-footer">
+        <span>CLICK CANVAS TO LOCK CAMERA</span>
+        <span class="footer-zones">HQ ESTATE • NORTH DEPOT • WEST STADIUM • EAST AIRPORT • SOUTH BAY</span>
+      </footer>
     </div>
   </div>
 
   <!-- In-Game HUD -->
   <div id="hud" class="hidden">
-    <!-- Top Right City Status -->
     <div id="top-right">
       <div class="hud-chip" id="mode-badge">ON FOOT</div>
       <div class="hud-chip radio" id="radio-badge">RADIO: OFF [R]</div>
     </div>
 
+    <!-- Locked Gate Security Warning -->
+    <div id="lock-alert" class="hidden">
+      <div class="lock-alert-icon">🔒</div>
+      <div class="lock-alert-body">
+        <div class="lock-alert-title" id="lock-alert-title">ZONE LOCKED — RESTRICTED ACCESS</div>
+        <div class="lock-alert-msg" id="lock-alert-msg">REACH LEVEL 2 TO UNLOCK GRAND PRIX STADIUM</div>
+      </div>
+    </div>
+
+    <!-- Level-Up Celebration Banner -->
+    <div id="level-up-banner" class="hidden">
+      <div class="lu-kicker">RANK PROMOTED</div>
+      <div class="lu-title" id="lu-title">LEVEL 2 UNLOCKED</div>
+      <div class="lu-sub" id="lu-sub">WEST GRAND PRIX GATE OPENED</div>
+    </div>
+
     <!-- Bottom Left GTA-style Radar -->
     <div id="minimap-wrap">
       <canvas id="minimap" width="170" height="170"></canvas>
-      <div class="compass-n">N</div>
     </div>
 
     <!-- Interaction Prompt -->
     <div id="interact-prompt" class="hidden">Press <b>[F]</b> to Enter Cybercar</div>
 
-    <!-- Bottom Right Digital Speedometer (visible in car) -->
+    <!-- Digital Speedometer (above bottom-right Level Bar when driving) -->
     <div id="speedo" class="hidden">
       <div class="speed-val" id="speed-num">0</div>
       <div class="speed-unit">KM/H</div>
@@ -54,6 +125,28 @@
       </div>
       <div class="nitro-label">PLASMA NITRO</div>
     </div>
+
+    <!-- Large Animated Neon Bottom-Right Level Bar -->
+    <button id="level-dock" type="button" aria-label="Open Missions">
+      <div class="ld-top">
+        <div class="ld-rank-wrap">
+          <div class="ld-emblem" id="level-emblem">01</div>
+          <div class="ld-titles">
+            <div class="ld-label" id="level-badge">LEVEL 1</div>
+            <div class="ld-goal" id="level-goal">COMPLETE MISSION TO LEVEL UP</div>
+          </div>
+        </div>
+        <div class="ld-key-hint">MISSIONS <b>[M]</b></div>
+      </div>
+      <div class="ld-bar-shell">
+        <div class="ld-bar-fill" id="level-fill">
+          <div class="ld-bar-sheen"></div>
+        </div>
+        <div class="ld-bar-ticks">
+          <span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+    </button>
   </div>
 
 </body>
