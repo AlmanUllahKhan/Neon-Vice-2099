@@ -400,20 +400,26 @@ function createTrailChevronTex() {
   const c = document.createElement('canvas');
   c.width = 128; c.height = 128;
   const g = c.getContext('2d');
-  g.fillStyle = 'rgba(34, 197, 94, 0.24)';
+  g.clearRect(0, 0, 128, 128);
+  const grad = g.createLinearGradient(0, 0, 128, 0);
+  grad.addColorStop(0.0, 'rgba(34, 197, 94, 0.0)');
+  grad.addColorStop(0.15, 'rgba(34, 197, 94, 0.22)');
+  grad.addColorStop(0.5, 'rgba(34, 197, 94, 0.32)');
+  grad.addColorStop(0.85, 'rgba(34, 197, 94, 0.22)');
+  grad.addColorStop(1.0, 'rgba(34, 197, 94, 0.0)');
+  g.fillStyle = grad;
   g.fillRect(0, 0, 128, 128);
-  g.fillStyle = '#22c55e';
-  g.fillRect(4, 0, 12, 128);
-  g.fillRect(112, 0, 12, 128);
-  g.strokeStyle = '#bef264';
-  g.lineWidth = 18;
+
+  g.strokeStyle = '#4ade80';
+  g.lineWidth = 14;
   g.lineCap = 'round';
   g.lineJoin = 'round';
   g.beginPath();
-  g.moveTo(26, 86);
-  g.lineTo(64, 36);
-  g.lineTo(102, 86);
+  g.moveTo(28, 88);
+  g.lineTo(64, 38);
+  g.lineTo(100, 88);
   g.stroke();
+
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -546,7 +552,6 @@ function createCurvedRibbonGeo(curve, width, segments, yHeight = 0.08) {
   return geo;
 }
 
-// Builds left + right glowing bouncing boundary walls along any wide trail curve
 function createWideTrailBoundaryWallsGeo(curve, halfTrailW, wallH, segments, yBase = 0.14) {
   const positions = [];
   const indices = [];
@@ -1266,6 +1271,11 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   const trafficCars = [];
   const boostPads = [];
 
+  const cargoDetailGroup = new THREE.Group();
+  const trackDetailGroup = new THREE.Group();
+  const airportDetailGroup = new THREE.Group();
+  scene.add(cargoDetailGroup, trackDetailGroup, airportDetailGroup);
+
   const BLOCK_STEP = 54;
   const BOULEVARD_WIDTH = 24;
   const AVENUE_WIDTH = 15;
@@ -1408,8 +1418,8 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   scene.add(freezeStatic(baseGround));
 
   const cityLandmassMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85, metalness: 0.1 });
-  const cityLandmass = new THREE.Mesh(new THREE.BoxGeometry(892, 0.4, 962), cityLandmassMat);
-  cityLandmass.position.set(0, -0.19, 35);
+  const cityLandmass = new THREE.Mesh(new THREE.BoxGeometry(892, 0.4, 908), cityLandmassMat);
+  cityLandmass.position.set(0, -0.19, 8);
   cityLandmass.receiveShadow = !isMobile;
   scene.add(freezeStatic(cityLandmass));
 
@@ -1575,18 +1585,18 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   }
 
   // =========================================================================
-  // 1. CLOSED & UPGRADED GRAND HQ ESTATE + INTEGRATED CAR DEALERSHIP
+  // 1. REDESIGNED GRAND HQ ESTATE + 4 PLANTER BEDS + CLEAN CAR DEALERSHIP
   // =========================================================================
   const hqZone = { minX: 12, maxX: 100, minZ: 12, maxZ: 100 };
   const hqStartPos = new THREE.Vector3(56.5, 0.16, 52);
-  const garagePos = new THREE.Vector3(31, 0.16, 50);
+  const garagePos = new THREE.Vector3(31.5, 0.16, 49.5);
   const garageSpawnPos = new THREE.Vector3(45, 0.16, 42);
 
   const hqPlazaMat = new THREE.MeshStandardMaterial({
     map: createParkingFloorTex(),
     color: 0x1e3a5f,
-    roughness: 0.44,
-    metalness: 0.34
+    roughness: 0.40,
+    metalness: 0.38
   });
   const hqPlaza = new THREE.Mesh(new THREE.BoxGeometry(86, 0.24, 86), hqPlazaMat);
   hqPlaza.position.set(56, 0.02, 56);
@@ -1597,26 +1607,38 @@ export function buildCityWorld(scene, renderer, opts = {}) {
 
   const hqDriveLane = new THREE.Mesh(
     new THREE.PlaneGeometry(26, 62),
-    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.58 })
+    new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.52 })
   );
   hqDriveLane.rotation.x = -Math.PI / 2;
   hqDriveLane.position.set(56.5, 0.155, 44);
   scene.add(freezeStatic(hqDriveLane));
 
-  // Courtyard Central Beacon Ring around HQ Starter Pad
+  const hqWallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.58 });
+  const hqNeonCyan = neonTrimMats[0];
+  const hqNeonPink = neonTrimMats[1];
+  const hqNeonGold = neonTrimMats[2];
+  const hqNeonGreen = neonTrimMats[3];
+
+  [43.3, 69.7].forEach((lx) => {
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 58), hqNeonCyan);
+    strip.rotation.x = -Math.PI / 2;
+    strip.position.set(lx, 0.165, 44);
+    scene.add(freezeStatic(strip));
+  });
+
   const hqCourtyardRing = new THREE.Mesh(
     new THREE.RingGeometry(11.5, 12.6, 36),
     new THREE.MeshBasicMaterial({ color: 0x00f0ff, side: THREE.DoubleSide })
   );
   hqCourtyardRing.rotation.x = -Math.PI / 2;
   hqCourtyardRing.position.set(56.5, 0.165, 42);
-  scene.add(freezeStatic(hqCourtyardRing));
-
-  // Fully Closed 360° Perimeter Walls with 4 Corner Guard Towers + Grand Entrance Gatehouse
-  const hqWallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.58 });
-  const hqNeonCyan = neonTrimMats[0];
-  const hqNeonPink = neonTrimMats[1];
-  const hqNeonGold = neonTrimMats[2];
+  const hqInnerRing = new THREE.Mesh(
+    new THREE.RingGeometry(8.2, 8.6, 36),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+  );
+  hqInnerRing.rotation.x = -Math.PI / 2;
+  hqInnerRing.position.set(56.5, 0.167, 42);
+  scene.add(freezeStatic(hqCourtyardRing), freezeStatic(hqInnerRing));
 
   function addHqWall(x, z, w, d) {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(w, 3.2, d), hqWallMat);
@@ -1634,16 +1656,15 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   addHqWall(27.5, 13.8, 28.6, 1.6);
   addHqWall(84.5, 13.8, 28.6, 1.6);
 
-  // 4 Corner Bastion Towers framing the Closed HQ Estate
   [[13.8, 13.8], [98.2, 13.8], [13.8, 98.2], [98.2, 98.2]].forEach(([bx, bz]) => {
     const bastion = new THREE.Mesh(new THREE.BoxGeometry(4.2, 11.5, 4.2), hqWallMat);
     bastion.position.set(bx, 5.8, bz);
     const crown = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.55, 4.6), hqNeonGold);
     crown.position.set(bx, 11.7, bz);
     scene.add(freezeStatic(bastion), freezeStatic(crown));
+    colliders.push({ shape: 'box', minX: bx - 2.1, maxX: bx + 2.1, minZ: bz - 2.1, maxZ: bz + 2.1, maxY: 12 });
   });
 
-  // Overhead Gatehouse Arch Span across North Entrance
   const gateHeader = new THREE.Mesh(new THREE.BoxGeometry(30.2, 1.8, 2.8), hqWallMat);
   gateHeader.position.set(56, 13.6, 13.8);
   const gateHeaderGlow = new THREE.Mesh(new THREE.BoxGeometry(30.6, 0.36, 3.0), hqNeonGold);
@@ -1651,11 +1672,13 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   scene.add(freezeStatic(gateHeader), freezeStatic(gateHeaderGlow));
 
   [-14, 14].forEach((ox) => {
+    const px = 56 + ox;
     const pylon = new THREE.Mesh(new THREE.BoxGeometry(2.4, 13.5, 2.4), hqWallMat);
-    pylon.position.set(56 + ox, 6.8, 13.8);
+    pylon.position.set(px, 6.8, 13.8);
     const glow = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.55, 2.6), hqNeonCyan);
-    glow.position.set(56 + ox, 13.5, 13.8);
+    glow.position.set(px, 13.5, 13.8);
     scene.add(freezeStatic(pylon), freezeStatic(glow));
+    colliders.push({ shape: 'box', minX: px - 1.2, maxX: px + 1.2, minZ: 12.6, maxZ: 15.0, maxY: 14 });
   });
   const hqArchSign = createDoubleSidedSign(26, 4.8, 'NEON VICE HQ ESTATE', 'CLOSED COMPOUND • DEALERSHIP [B] • HELIPAD', '#090e1c', '#0c4a6e', '#00f0ff');
   hqArchSign.position.set(56, 11.4, 13.8);
@@ -1684,27 +1707,29 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   mapStructures.push({ ...hqCol, color: '#00f0ff', label: 'HQ' });
 
   const dealerBuilding = new THREE.Mesh(
-    new THREE.BoxGeometry(15, 13, 28),
+    new THREE.BoxGeometry(14, 12, 26),
     new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.28, metalness: 0.65 })
   );
-  dealerBuilding.position.set(22.5, 6.6, 69);
+  dealerBuilding.position.set(22.5, 6.1, 70);
+  const dealerTrim = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.6, 26.6), hqNeonGold);
+  dealerTrim.position.set(22.5, 12.4, 70);
   const dealerRotunda = new THREE.Mesh(
-    new THREE.CylinderGeometry(6.8, 7.6, 6.5, 14),
+    new THREE.CylinderGeometry(6.0, 6.8, 5.6, 14),
     new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xb45309, emissiveIntensity: 0.35, roughness: 0.2 })
   );
-  dealerRotunda.position.set(22.5, 16.2, 69);
-  const dealerTrim = new THREE.Mesh(new THREE.BoxGeometry(15.6, 0.75, 28.6), hqNeonGold);
-  dealerTrim.position.set(22.5, 13.3, 69);
-  const dealerCanopy = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.45, 16), hqWallMat);
-  dealerCanopy.position.set(31, 6.2, 50);
-  const dealerCanopyGlow = new THREE.Mesh(new THREE.BoxGeometry(9.7, 0.22, 16.2), hqNeonGold);
-  dealerCanopyGlow.position.set(31, 6.5, 50);
-  const dealerSign = createDoubleSidedSign(18, 4.6, 'HQ DEALERSHIP', 'STAND ON GOLD PAD & PRESS [B]', '#18181b', '#b45309', '#facc15');
-  dealerSign.position.set(30.4, 9.6, 69);
+  dealerRotunda.position.set(22.5, 15.5, 70);
+
+  const dealerCanopy = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.4, 13.0), hqWallMat);
+  dealerCanopy.position.set(31.5, 6.2, 49.5);
+  const dealerCanopyGlow = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.2, 13.2), hqNeonGold);
+  dealerCanopyGlow.position.set(31.5, 6.52, 49.5);
+
+  const dealerSign = createDoubleSidedSign(18, 4.4, 'HQ DEALERSHIP', 'STAND ON GOLD PAD & PRESS [B]', '#18181b', '#b45309', '#facc15');
+  dealerSign.position.set(30.0, 9.2, 70);
   dealerSign.rotation.y = Math.PI / 2;
   scene.add(freezeStatic(dealerBuilding), freezeStatic(dealerRotunda), freezeStatic(dealerTrim), freezeStatic(dealerCanopy), freezeStatic(dealerCanopyGlow), freezeStatic(dealerSign));
 
-  const dealerCol = { shape: 'box', minX: 15, maxX: 30, minZ: 55, maxZ: 83, maxY: 20 };
+  const dealerCol = { shape: 'box', minX: 15.5, maxX: 29.5, minZ: 57, maxZ: 83, maxY: 20 };
   colliders.push(dealerCol);
   mapStructures.push({ ...dealerCol, color: '#facc15', label: 'GAR' });
 
@@ -1726,17 +1751,36 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     bay.position.set(24, 0.165, bz);
     scene.add(freezeStatic(bay));
   });
-  [45, 56.5, 68].forEach((bx) => {
-    const bay = createParkingSlotPad(0x00f0ff, 8.6, 12.2, false);
+  [40, 48, 56.5, 65, 73].forEach((bx) => {
+    const bay = createParkingSlotPad(0x00f0ff, 7.4, 11.4, false);
     bay.position.set(bx, 0.165, 42);
     scene.add(freezeStatic(bay));
   });
 
+  const planterSoilMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.9 });
+  const hqTreeSpots = [
+    [19, 19], [93, 19],
+    [38, 66], [74, 66]
+  ];
+  const planterBoxInst = new THREE.InstancedMesh(new THREE.BoxGeometry(3.8, 0.7, 3.8), hqWallMat, hqTreeSpots.length);
+  const planterSoilInst = new THREE.InstancedMesh(new THREE.BoxGeometry(3.3, 0.76, 3.3), planterSoilMat, hqTreeSpots.length);
+  const planterTrimInst = new THREE.InstancedMesh(new THREE.BoxGeometry(3.92, 0.14, 3.92), hqNeonGreen, hqTreeSpots.length);
+  hqTreeSpots.forEach(([tx, tz], i) => {
+    dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+    dummy.position.set(tx, 0.45, tz); dummy.updateMatrix(); planterBoxInst.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(tx, 0.48, tz); dummy.updateMatrix(); planterSoilInst.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(tx, 0.82, tz); dummy.updateMatrix(); planterTrimInst.setMatrixAt(i, dummy.matrix);
+  });
+  [planterBoxInst, planterSoilInst, planterTrimInst].forEach((inst) => {
+    inst.instanceMatrix.needsUpdate = true;
+    scene.add(freezeStatic(inst));
+  });
+
   // =========================================================================
-  // 2. NORTH AUTO-LOGISTICS & PARKING-EXPANSION DEPOT (420m x 280m)
+  // 2. NORTH AUTO-LOGISTICS & PARKING-EXPANSION DEPOT (370m x 248m TIGHTENED)
   // =========================================================================
   const northStartPos = new THREE.Vector3(0, 0, -492);
-  const northCargoZone = { minX: -210, maxX: 210, minZ: -742, maxZ: -462 };
+  const northCargoZone = { minX: -185, maxX: 185, minZ: -718, maxZ: -470 };
   const cargoProps = {
     gantryTrolleys: [],
     hoists: [],
@@ -1745,12 +1789,12 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   };
 
   const depotDeckTex = createParkingFloorTex();
-  depotDeckTex.repeat.set(28, 18);
+  depotDeckTex.repeat.set(24, 16);
   const depotGround = new THREE.Mesh(
-    new THREE.BoxGeometry(420, 0.4, 280),
+    new THREE.BoxGeometry(370, 0.4, 248),
     new THREE.MeshStandardMaterial({ map: depotDeckTex, color: 0x334155, roughness: 0.62, metalness: 0.18 })
   );
-  depotGround.position.set(0, -0.17, -602);
+  depotGround.position.set(0, -0.17, -594);
   depotGround.receiveShadow = !isMobile;
   scene.add(freezeStatic(depotGround));
 
@@ -1766,18 +1810,10 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   const stagingPad = new THREE.Mesh(new THREE.PlaneGeometry(116, 48), asphaltLaneMat);
   stagingPad.rotation.x = -Math.PI / 2;
   stagingPad.position.set(0, 0.065, -514);
-  const crossDrive = new THREE.Mesh(new THREE.PlaneGeometry(360, 18), asphaltLaneMat);
+  const crossDrive = new THREE.Mesh(new THREE.PlaneGeometry(340, 18), asphaltLaneMat);
   crossDrive.rotation.x = -Math.PI / 2;
   crossDrive.position.set(0, 0.055, -576);
   scene.add(freezeStatic(stagingPad), freezeStatic(crossDrive));
-
-  const northStartRing = new THREE.Mesh(
-    new THREE.RingGeometry(5.5, 6.8, 28),
-    new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide })
-  );
-  northStartRing.rotation.x = -Math.PI / 2;
-  northStartRing.position.set(northStartPos.x, 0.095, northStartPos.z);
-  scene.add(freezeStatic(northStartRing));
 
   [-28, -14, 0, 14, 28].forEach((bx) => {
     const bay = createParkingSlotPad(0x10b981, 8.2, 11.4, false);
@@ -1825,7 +1861,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
       if (f === 3) {
         const netF = new THREE.Mesh(new THREE.PlaneGeometry(tW - 2, fH * 0.72), safetyNetMat);
         netF.position.set(tx, f * fH + fH * 0.48, tz + tD / 2 + 0.25);
-        scene.add(freezeStatic(netF));
+        cargoDetailGroup.add(freezeStatic(netF));
       }
     }
 
@@ -1852,12 +1888,12 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     [-23, 0, 23].forEach((oz) => {
       const beam = new THREE.Mesh(new THREE.BoxGeometry(tW + 2, 1.3, 1.3), steelFrameMat);
       beam.position.set(tx, totalTowerH + 6, tz + oz);
-      scene.add(freezeStatic(beam));
+      cargoDetailGroup.add(freezeStatic(beam));
     });
 
     const hoistMast = new THREE.Mesh(new THREE.BoxGeometry(1.5, totalTowerH + 6, 1.5), steelFrameMat);
     hoistMast.position.set(tx - 20, (totalTowerH + 6) / 2, tz + tD / 2 + 2.2);
-    scene.add(freezeStatic(hoistMast));
+    cargoDetailGroup.add(freezeStatic(hoistMast));
 
     const hoistCage = new THREE.Group();
     hoistCage.position.set(tx - 20, 8, tz + tD / 2 + 4.2);
@@ -1869,7 +1905,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     const cageLight = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), depotEmeraldMat);
     cageLight.position.set(0, 5.2, 0);
     hoistCage.add(cageFloor, cageFrame, cageRoof, cageLight);
-    scene.add(hoistCage);
+    cargoDetailGroup.add(hoistCage);
     cargoProps.hoists.push({ mesh: hoistCage, minY: 2.5, maxY: totalTowerH - 3.5, speed: 0.44, phase: 0 });
 
     const sparkGeo = new THREE.OctahedronGeometry(1.3, 0);
@@ -1877,13 +1913,13 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     [[-26, totalTowerH + 5.5, tz + 23], [16, totalTowerH + 5.5, tz + 23], [36, 3 * fH + 1.5, tz + 23]].forEach(([sx, sy, sz], idx) => {
       const sp = new THREE.Mesh(sparkGeo, sparkMat);
       sp.position.set(sx, sy, sz);
-      scene.add(sp);
+      cargoDetailGroup.add(sp);
       cargoProps.weldSparks.push({ mesh: sp, phase: idx * 2.1 });
     });
 
     const towerBanner = createDoubleSidedSign(48, 7.0, 'PARKING EXPANSION TOWER', 'AUTOMATED MULTI-DECK CONSTRUCTION', '#090e1c', '#064e3b', '#38bdf8');
     towerBanner.position.set(tx + 12, 16, tz + tD / 2 + 0.8);
-    scene.add(freezeStatic(towerBanner));
+    cargoDetailGroup.add(freezeStatic(towerBanner));
 
     colliders.push({ shape: 'box', minX: tx - tW / 2 - 2, maxX: tx + tW / 2 + 2, minZ: tz - tD / 2 - 2, maxZ: tz + tD / 2 + 5, maxY: totalTowerH + 12 });
     mapStructures.push({ minX: tx - tW / 2, maxX: tx + tW / 2, minZ: tz - tD / 2, maxZ: tz + tD / 2, color: '#10b981', label: 'CRG' });
@@ -1899,8 +1935,8 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   const tankerBandMats = tankerColors.map((c) => new THREE.MeshBasicMaterial({ color: c.band }));
 
   const vTankPositions = [
-    [114, -698, 0], [144, -698, 1], [174, -698, 2],
-    [114, -646, 1], [144, -646, 3], [174, -646, 0]
+    [114, -692, 0], [144, -692, 1], [170, -692, 2],
+    [114, -646, 1], [144, -646, 3], [170, -646, 0]
   ];
   vTankPositions.forEach(([tx, tz, ci], idx) => {
     const tank = new THREE.Mesh(new THREE.CylinderGeometry(9.2, 9.2, 24, 16), tankerBodyMats[ci]);
@@ -1913,21 +1949,22 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     band2.position.set(tx, 6.0, tz);
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.75, 8, 8), idx % 2 === 0 ? depotCyanMat : depotEmeraldMat);
     beacon.position.set(tx, 33.4, tz);
-    scene.add(freezeStatic(tank), freezeStatic(dome), freezeStatic(band1), freezeStatic(band2), beacon);
+    scene.add(freezeStatic(tank), freezeStatic(dome), freezeStatic(band1), freezeStatic(band2));
+    cargoDetailGroup.add(beacon);
     cargoProps.beacons.push({ mesh: beacon, phase: idx * 1.1 });
     colliders.push({ shape: 'circle', cx: tx, cz: tz, r: 9.8, minX: tx - 9.8, maxX: tx + 9.8, minZ: tz - 9.8, maxZ: tz + 9.8, maxY: 32 });
   });
 
-  [-698, -646].forEach((pz) => {
-    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 62, 10), steelFrameMat);
+  [-692, -646].forEach((pz) => {
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 58, 10), steelFrameMat);
     pipe.rotation.z = Math.PI / 2;
-    pipe.position.set(144, 21.5, pz);
-    scene.add(freezeStatic(pipe));
+    pipe.position.set(142, 21.5, pz);
+    cargoDetailGroup.add(freezeStatic(pipe));
   });
-  [114, 144, 174].forEach((px) => {
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.5, 52), steelDarkMat);
-    bridge.position.set(px, 24.4, -672);
-    scene.add(freezeStatic(bridge));
+  [114, 144, 170].forEach((px) => {
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.5, 46), steelDarkMat);
+    bridge.position.set(px, 24.4, -669);
+    cargoDetailGroup.add(freezeStatic(bridge));
   });
 
   const hTankGeo = new THREE.CylinderGeometry(5.2, 5.2, 26, 14);
@@ -1936,8 +1973,8 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   hTankBandGeo.rotateZ(Math.PI / 2);
 
   [
-    [122, -536, 0], [166, -536, 1],
-    [122, -504, 2], [166, -504, 3]
+    [122, -536, 0], [162, -536, 1],
+    [122, -504, 2], [162, -504, 3]
   ].forEach(([hx, hz, ci]) => {
     const cyl = new THREE.Mesh(hTankGeo, tankerBodyMats[ci]);
     cyl.position.set(hx, 6.8, hz);
@@ -1959,16 +1996,16 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   ];
 
   const containerStacks = [
-    { x: -168, z: -692, levels: 2, mat: 0 },
-    { x: -152, z: -692, levels: 2, mat: 1 },
-    { x: -116, z: -692, levels: 2, mat: 2 },
-    { x: -168, z: -640, levels: 2, mat: 3 },
-    { x: -152, z: -640, levels: 1, mat: 0 },
+    { x: -166, z: -690, levels: 2, mat: 0 },
+    { x: -150, z: -690, levels: 2, mat: 1 },
+    { x: -116, z: -690, levels: 2, mat: 2 },
+    { x: -166, z: -640, levels: 2, mat: 3 },
+    { x: -150, z: -640, levels: 1, mat: 0 },
     { x: -116, z: -640, levels: 2, mat: 1 },
-    { x: -168, z: -536, levels: 2, mat: 2 },
-    { x: -152, z: -536, levels: 2, mat: 0 },
+    { x: -166, z: -536, levels: 2, mat: 2 },
+    { x: -150, z: -536, levels: 2, mat: 0 },
     { x: -116, z: -536, levels: 2, mat: 3 },
-    { x: -168, z: -502, levels: 1, mat: 1 },
+    { x: -166, z: -502, levels: 1, mat: 1 },
     { x: -116, z: -502, levels: 2, mat: 0 }
   ];
   containerStacks.forEach((st) => {
@@ -1986,14 +2023,14 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   });
 
   [-666, -520].forEach((gz, idx) => {
-    const gx = -142;
-    const spanW = 76;
+    const gx = -140;
+    const spanW = 72;
     const gH = 26;
 
     [[-spanW / 2, -14], [spanW / 2, -14], [-spanW / 2, 14], [spanW / 2, 14]].forEach(([ox, oz]) => {
       const leg = new THREE.Mesh(new THREE.BoxGeometry(2.0, gH, 2.0), steelFrameMat);
       leg.position.set(gx + ox, gH / 2, gz + oz);
-      scene.add(freezeStatic(leg));
+      cargoDetailGroup.add(freezeStatic(leg));
     });
     const beamN = new THREE.Mesh(new THREE.BoxGeometry(spanW + 6, 2.4, 2.2), steelDarkMat);
     beamN.position.set(gx, gH + 1.0, gz - 14);
@@ -2001,7 +2038,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     beamS.position.set(gx, gH + 1.0, gz + 14);
     const trimBar = new THREE.Mesh(new THREE.BoxGeometry(spanW + 6, 0.5, 0.5), idx === 0 ? depotCyanMat : depotEmeraldMat);
     trimBar.position.set(gx, gH + 2.3, gz + 15.2);
-    scene.add(freezeStatic(beamN), freezeStatic(beamS), freezeStatic(trimBar));
+    cargoDetailGroup.add(freezeStatic(beamN), freezeStatic(beamS), freezeStatic(trimBar));
 
     const trolley = new THREE.Group();
     trolley.position.set(gx, gH - 0.2, gz);
@@ -2011,8 +2048,8 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     const loadBox = new THREE.Mesh(new THREE.BoxGeometry(8.2, 4.4, 17.0), containerMats[idx % 2]);
     loadBox.position.y = -10.8;
     trolley.add(bridge, cables, loadBox);
-    scene.add(trolley);
-    cargoProps.gantryTrolleys.push({ mesh: trolley, baseX: gx, range: 26, speed: 0.55, phase: idx * Math.PI });
+    cargoDetailGroup.add(trolley);
+    cargoProps.gantryTrolleys.push({ mesh: trolley, baseX: gx, range: 24, speed: 0.55, phase: idx * Math.PI });
   });
 
   // --- 3. GRAND 84m x 84m MULTI-FLOOR PARKING COMPLEXES ---
@@ -2214,7 +2251,6 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   trailMesh.visible = false;
   scene.add(trailMesh);
 
-  // Clear glowing bouncing boundary rails flanking the Delivery Trail
   const deliveryTrailWallsMat = new THREE.MeshBasicMaterial({
     color: 0x4ade80,
     transparent: true,
@@ -2244,7 +2280,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     activeDeliveryCurve = curve;
     const totalLen = Math.max(10, curve.getLength());
     const segs = Math.min(240, Math.max(48, Math.ceil(totalLen / 5.5)));
-    const halfW = 2.7; // Widened trail
+    const halfW = 2.7;
 
     const positions = [];
     const uvs = [];
@@ -2280,10 +2316,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     geo.computeBoundingSphere();
     trailMesh.geometry = geo;
     trailMesh.visible = true;
-
-    deliveryTrailWallsMesh.geometry.dispose();
-    deliveryTrailWallsMesh.geometry = createWideTrailBoundaryWallsGeo(curve, halfW + 0.18, 1.35, segs, 0.14);
-    deliveryTrailWallsMesh.visible = true;
+    deliveryTrailWallsMesh.visible = false;
   }
 
   function setDeliveryStageMarker(stageIdx, fromCargo = true) {
@@ -2303,7 +2336,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     deliveryTargetGroup.visible = true;
     buildFixedStageTrail(fromCargo && st.fromCargoPath ? st.fromCargoPath : st.fixedPath);
   }
-  // --- 4. NEON VICE GRAND PRIX STADIUM (WEST) — 14-TURN WIDE CIRCUIT + SOLID ANTI-CHEAT BORDERS ---
+    // --- 4. NEON VICE GRAND PRIX STADIUM (WEST) — 14-TURN WIDE CIRCUIT + SOLID ANTI-CHEAT BORDERS ---
   const trackApron = new THREE.Mesh(
     new THREE.BoxGeometry(820, 0.4, 960),
     new THREE.MeshStandardMaterial({ color: 0x090d1a, roughness: 0.85, metalness: 0.15 })
@@ -2439,7 +2472,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     createCurvedRibbonGeo(raceTrackCurve, TRACK_WIDTH + 3.6, TRACK_SEGMENTS, 0.055),
     new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.55 })
   );
-  scene.add(freezeStatic(innerEdgeGlow));
+  trackDetailGroup.add(freezeStatic(innerEdgeGlow));
 
   const raceStartPos = raceTrackCurve.getPointAt(0);
   const raceStartTan = raceTrackCurve.getTangentAt(0).normalize();
@@ -2453,10 +2486,10 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   startArch.rotation.y = raceStartYaw;
   scene.add(freezeStatic(startArch));
 
-  const gpBanner = createDoubleSidedSign(34, 7.0, 'VICE GRAND PRIX STADIUM', 'GRAB CAR IN PADDOCK GARAGE • PRESS [E] AT ARCH', '#090e1c', '#be185d', '#facc15');
+  const gpBanner = createDoubleSidedSign(34, 7.0, 'VICE GRAND PRIX STADIUM', 'GRAB CAR IN PADDOCK GARAGE • PRESS [E] ANYWHERE', '#090e1c', '#be185d', '#facc15');
   gpBanner.position.set(raceStartPos.x, 22, raceStartPos.z);
   gpBanner.rotation.y = raceStartYaw;
-  scene.add(freezeStatic(gpBanner));
+  trackDetailGroup.add(freezeStatic(gpBanner));
 
   const archFrostMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
   const archVolcanoMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
@@ -2475,7 +2508,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     const arch = new THREE.Mesh(trackArchGeo, mat);
     arch.position.copy(pt);
     arch.rotation.y = Math.atan2(tan.x, tan.z);
-    scene.add(freezeStatic(arch));
+    trackDetailGroup.add(freezeStatic(arch));
   });
 
   // --- GRAND PRIX PADDOCK CAR GARAGE ---
@@ -2510,7 +2543,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     lintelGlow.position.set(gx - gW / 2 - 0.8, gH + 0.3, gz);
     const roofGoldTrim = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, gD + 2.4), garGold);
     roofGoldTrim.position.set(gx - gW / 2 - 1.6, gH + 1.1, gz);
-    const garSign = createDoubleSidedSign(22, 4.4, 'PADDOCK CAR GARAGE', 'ENTER RACE CAR [F] • DRIVE TO START ARCH', '#090e1c', '#0c4a6e', '#00f0ff');
+    const garSign = createDoubleSidedSign(22, 4.4, 'PADDOCK CAR GARAGE', 'ENTER RACE CAR [F] • PRESS [E] TO RACE', '#090e1c', '#0c4a6e', '#00f0ff');
     garSign.position.set(gx - gW / 2 - 1.4, gH + 3.4, gz);
     garSign.rotation.y = -Math.PI / 2;
 
@@ -2530,7 +2563,6 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   const stadSeatMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72, metalness: 0.15 });
   const stadRoofMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35, metalness: 0.75 });
   const stadCyanMat = neonTrimMats[0];
-  const stadGoldMat = neonTrimMats[2];
 
   function buildStadiumGrandstand({ x, z, length, facing, accentHex, bannerTitle, bannerSub }) {
     const grp = new THREE.Group();
@@ -2609,7 +2641,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     dummy.position.set(fx + sin * 3.7, 44.2, fz + cos * 3.7); dummy.updateMatrix();
     flGlowInst.setMatrixAt(i, dummy.matrix);
   });
-  [flPoleInst, flHeadInst, flGlowInst].forEach((inst) => { inst.instanceMatrix.needsUpdate = true; scene.add(freezeStatic(inst)); });
+  [flPoleInst, flHeadInst, flGlowInst].forEach((inst) => { inst.instanceMatrix.needsUpdate = true; trackDetailGroup.add(freezeStatic(inst)); });
 
   // --- TRACKSIDE DUAL-SIDED BIOMES ---
   const trackSamples = trackCenterSamples;
@@ -2651,22 +2683,20 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   const palmTrunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
   const palmLeafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.72 });
 
-  // 1. FROST GLACIER
   [{ t: 0.10, side: -1, dist: 50, scale: 1.0, aurora: true }, { t: 0.19, side: -1, dist: 52, scale: 1.05, aurora: false }, { t: 0.24, side: 1, dist: 50, scale: 1.05, aurora: true }].forEach(({ t, side, dist, scale, aurora }) => {
     const p = getTrackSidePoint(t, side, dist); const rad = 18 * scale;
     if (!isTracksideSpotSafe(p.x, p.z, rad)) return;
     const snowBase = new THREE.Mesh(new THREE.CylinderGeometry(16 * scale, 22 * scale, 3.6, 12), snowBankMat); snowBase.position.set(p.x, 1.8, p.z);
     const mainSpire = new THREE.Mesh(new THREE.ConeGeometry(6.5 * scale, 26 * scale, 6), iceSpireMat); mainSpire.position.set(p.x, 14.5 * scale, p.z);
-    scene.add(freezeStatic(snowBase), freezeStatic(mainSpire));
+    trackDetailGroup.add(freezeStatic(snowBase), freezeStatic(mainSpire));
     if (aurora) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(17 * scale, 1.0, 8, 26), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78 }));
-      ring.position.set(p.x, 22 * scale, p.z); ring.rotation.x = Math.PI / 2.4; scene.add(ring);
+      ring.position.set(p.x, 22 * scale, p.z); ring.rotation.x = Math.PI / 2.4; trackDetailGroup.add(ring);
       trackProps.auroraRings.push({ mesh: ring, baseY: 22 * scale });
     }
     colliders.push({ shape: 'circle', cx: p.x, cz: p.z, r: rad, minX: p.x - rad, maxX: p.x + rad, minZ: p.z - rad, maxZ: p.z + rad, maxY: 28 });
   });
 
-  // 2. VOLCANO CALDERA
   [{ t: 0.34, side: 1, dist: 52, scale: 1.0 }, { t: 0.42, side: 1, dist: 54, scale: 1.05 }, { t: 0.50, side: -1, dist: 54, scale: 1.05 }].forEach(({ t, side, dist, scale }) => {
     const p = getTrackSidePoint(t, side, dist); const rad = 22 * scale;
     if (!isTracksideSpotSafe(p.x, p.z, rad)) return;
@@ -2674,48 +2704,46 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     const cone = new THREE.Mesh(new THREE.ConeGeometry(17 * scale, 26 * scale, 12, 1, true), basaltMat); cone.position.set(p.x, 18 * scale, p.z);
     const lavaY = 22 * scale;
     const lavaPool = new THREE.Mesh(new THREE.CylinderGeometry(7.0 * scale, 7.0 * scale, 1.0, 12), lavaPoolMat); lavaPool.position.set(p.x, lavaY, p.z);
-    scene.add(freezeStatic(base), freezeStatic(cone), freezeStatic(lavaPool));
+    trackDetailGroup.add(freezeStatic(base), freezeStatic(cone), freezeStatic(lavaPool));
     for (let e = 0; e < 3; e++) {
       const ember = new THREE.Mesh(emberGeo, emberMat);
       ember.position.set(p.x + (Math.random() - 0.5) * 9 * scale, lavaY + 1 + e * 5, p.z + (Math.random() - 0.5) * 9 * scale);
-      scene.add(ember);
+      trackDetailGroup.add(ember);
       trackProps.embers.push({ mesh: ember, baseX: p.x, baseZ: p.z, startY: lavaY + 0.5, maxY: lavaY + 24 * scale, spread: 9 * scale, speed: 6.5 + e * 2.2 });
     }
     colliders.push({ shape: 'circle', cx: p.x, cz: p.z, r: rad, minX: p.x - rad, maxX: p.x + rad, minZ: p.z - rad, maxZ: p.z + rad, maxY: 32 });
   });
 
-  // 3. CYBER CRYSTAL CANYON
   [{ t: 0.58, side: -1, dist: 50, scale: 1.05 }, { t: 0.66, side: 1, dist: 52, scale: 1.05 }, { t: 0.74, side: -1, dist: 50, scale: 1.0 }].forEach(({ t, side, dist, scale }, idx) => {
     const p = getTrackSidePoint(t, side, dist); const rad = 18 * scale;
     if (!isTracksideSpotSafe(p.x, p.z, rad)) return;
     const cBase = new THREE.Mesh(new THREE.CylinderGeometry(16 * scale, 22 * scale, 3.6, 10), crystalBaseMat); cBase.position.set(p.x, 1.8, p.z);
-    scene.add(freezeStatic(cBase));
+    trackDetailGroup.add(freezeStatic(cBase));
     const core = new THREE.Mesh(new THREE.OctahedronGeometry(6.2 * scale, 0), idx % 2 === 0 ? shardMagMat : shardCyanMat);
-    core.position.set(p.x, 15.5 * scale, p.z); scene.add(core);
+    core.position.set(p.x, 15.5 * scale, p.z); trackDetailGroup.add(core);
     trackProps.orbiters.push({ mesh: core, cx: p.x, cz: p.z, r: 0, baseY: 15.5 * scale, speed: 1.1, phase: idx });
     for (let k = 0; k < 2; k++) {
       const phase = k * Math.PI + idx;
       const shard = new THREE.Mesh(shardGeo, k === 0 ? shardCyanMat : shardPinkMat);
       shard.position.set(p.x + Math.cos(phase) * 17 * scale, 13 * scale, p.z + Math.sin(phase) * 17 * scale);
-      scene.add(shard);
+      trackDetailGroup.add(shard);
       trackProps.orbiters.push({ mesh: shard, cx: p.x, cz: p.z, r: 17 * scale, baseY: 13 * scale, speed: 0.85, phase });
     }
     colliders.push({ shape: 'circle', cx: p.x, cz: p.z, r: rad, minX: p.x - rad, maxX: p.x + rad, minZ: p.z - rad, maxZ: p.z + rad, maxY: 26 });
   });
 
-  // 4. TROPICAL OASIS
   [{ t: 0.80, side: -1, dist: 50, scale: 1.0, windmill: true }, { t: 0.88, side: 1, dist: 50, scale: 1.0, windmill: false }].forEach(({ t, side, dist, scale, windmill }, idx) => {
     const p = getTrackSidePoint(t, side, dist); const rad = 18 * scale;
     if (!isTracksideSpotSafe(p.x, p.z, rad)) return;
     const sandBase = new THREE.Mesh(new THREE.CylinderGeometry(17 * scale, 21 * scale, 2.4, 14), oasisSandMat); sandBase.position.set(p.x, 1.2, p.z);
     const lagoon = new THREE.Mesh(new THREE.CircleGeometry(10 * scale, 16), oasisWaterMat); lagoon.rotation.x = -Math.PI / 2; lagoon.position.set(p.x, 2.46, p.z);
-    scene.add(freezeStatic(sandBase), freezeStatic(lagoon));
+    trackDetailGroup.add(freezeStatic(sandBase), freezeStatic(lagoon));
     for (let k = 0; k < 3; k++) {
       const a = (k / 3) * Math.PI * 2 + idx;
       const palmGrp = new THREE.Group(); palmGrp.position.set(p.x + Math.cos(a) * 13 * scale, 2.3, p.z + Math.sin(a) * 13 * scale);
       const trunk = new THREE.Mesh(palmTrunkGeo, palmTrunkMat); trunk.position.y = 4.5;
       const crown = new THREE.Mesh(palmCrownGeo, palmLeafMat); crown.position.y = 9.2;
-      palmGrp.add(trunk, crown); scene.add(palmGrp); trackProps.palms.push({ grp: palmGrp, phase: a });
+      palmGrp.add(trunk, crown); trackDetailGroup.add(palmGrp); trackProps.palms.push({ grp: palmGrp, phase: a });
     }
     if (windmill) {
       const millTower = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.6, 17, 8), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.55 }));
@@ -2723,12 +2751,11 @@ export function buildCityWorld(scene, renderer, opts = {}) {
       const blades = new THREE.Group(); blades.position.set(p.x, 17.5, p.z + 1.8);
       const bladeMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45 });
       blades.add(new THREE.Mesh(new THREE.BoxGeometry(15, 1.2, 0.22), bladeMat), new THREE.Mesh(new THREE.BoxGeometry(1.2, 15, 0.22), bladeMat));
-      scene.add(freezeStatic(millTower), blades); trackProps.windmills.push(blades);
+      trackDetailGroup.add(freezeStatic(millTower), blades); trackProps.windmills.push(blades);
     }
     colliders.push({ shape: 'circle', cx: p.x, cz: p.z, r: rad, minX: p.x - rad, maxX: p.x + rad, minZ: p.z - rad, maxZ: p.z + rad, maxY: 26 });
   });
 
-  // Central Stadium Lighthouse
   {
     const lx = -845, lz = 0;
     const lBase = new THREE.Mesh(new THREE.CylinderGeometry(9, 13, 6, 12), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.6 })); lBase.position.set(lx, 3, lz);
@@ -2738,7 +2765,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     const beamMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false });
     const b1 = new THREE.Mesh(new THREE.ConeGeometry(7.0, 52, 10, 1, true), beamMat); b1.rotation.z = -Math.PI / 2; b1.position.x = 26;
     const b2 = new THREE.Mesh(new THREE.ConeGeometry(7.0, 52, 10, 1, true), beamMat); b2.rotation.z = Math.PI / 2; b2.position.x = -26;
-    beamPivot.add(b1, b2); scene.add(freezeStatic(lBase), freezeStatic(lTower), freezeStatic(lStripe), beamPivot);
+    beamPivot.add(b1, b2); trackDetailGroup.add(freezeStatic(lBase), freezeStatic(lTower), freezeStatic(lStripe), beamPivot);
     trackProps.beams.push(beamPivot);
     colliders.push({ shape: 'circle', cx: lx, cz: lz, r: 13, minX: lx - 13, maxX: lx + 13, minZ: lz - 13, maxZ: lz + 13, maxY: 42 });
   }
@@ -2758,28 +2785,21 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   scene.add(raceGate);
 
   // =========================================================================
-  // 5. NEON VICE INTERNATIONAL AIRPORT (EAST: 540m x 760m — CLEAN REBUILD)
-  //    • Distance-Visible Tarmac Roads (Zero Z-Fighting, Zero Broken Pieces)
-  //    • Wide 64m Curved Taxiway Connecting Seamlessly Into Runway 01 (x=910)
-  //    • Sleek Low-Profile Glowing Runway Trail (No Jumping Cartoon Walls)
-  //    • Single Clean Airport Helipad for GLB Chopper (x: 565, z: 245)
+  // 5. NEON VICE INTERNATIONAL AIRPORT (EAST: 540m x 760m)
   // =========================================================================
   const airportProps = { radar: null, windsock: null, beacons: [] };
 
-  // --- 1-DRAW-CALL BAKED 2048x2048 AIRPORT MASTER SURFACE (Zero Z-Fighting, Seamless Curves!) ---
   function createAirportMasterTex() {
     const W = 2048, H = 2048;
     const c = document.createElement('canvas');
     c.width = W; c.height = H;
     const g = c.getContext('2d');
 
-    // World Airport bounds: x in [482..1022] (540m), z in [-380..+380] (760m)
     const wx = (x) => ((x - 482) / 540) * W;
     const wz = (z) => ((z + 380) / 760) * H;
     const sw = (m) => (m / 540) * W;
     const sh = (m) => (m / 760) * H;
 
-    // 1. Concrete Apron Base
     g.fillStyle = '#475569';
     g.fillRect(0, 0, W, H);
     g.strokeStyle = 'rgba(15, 23, 42, 0.25)';
@@ -2787,18 +2807,15 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     for (let x = 0; x < W; x += 64) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
     for (let y = 0; y < H; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
 
-    // 2. Smooth Wide Curved Taxiways + Entry Boulevard (Dark Tarmac Layer)
     g.lineCap = 'round';
     g.lineJoin = 'round';
     g.strokeStyle = '#0b101b';
 
-    // Entry Boulevard (x: 482..706, z = 0) & Sky-Deck Spur (x = 565, z: 0..56)
     g.lineWidth = sh(26);
     g.beginPath(); g.moveTo(wx(482), wz(0)); g.lineTo(wx(706), wz(0)); g.stroke();
     g.lineWidth = sw(24);
     g.beginPath(); g.moveTo(wx(565), wz(0)); g.lineTo(wx(565), wz(58)); g.stroke();
 
-    // Main 60m Curved Apron Highway: Hangar 1..4 -> Spine (x=706) -> Smooth Curve into Runway 01 (x=910, z=310)
     g.lineWidth = sw(58);
     g.beginPath();
     g.moveTo(wx(548), wz(-315));
@@ -2808,7 +2825,6 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     g.lineTo(wx(910), wz(314));
     g.stroke();
 
-    // Smooth Feeder Curves for Hangars 2, 3 & 4
     [-240, -165, -90].forEach((bz) => {
       g.lineWidth = sw(48);
       g.beginPath();
@@ -2817,7 +2833,6 @@ export function buildCityWorld(scene, renderer, opts = {}) {
       g.stroke();
     });
 
-    // North Runway Exit Curve (Runway 01 North end -> Apron Highway)
     g.lineWidth = sw(48);
     g.beginPath();
     g.moveTo(wx(910), wz(-314));
@@ -2825,16 +2840,13 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     g.quadraticCurveTo(wx(706), wz(-314), wx(706), wz(-240));
     g.stroke();
 
-    // 3. Main 670m x 54m Runway 01/19 (x = 910, z = -335..+335)
     g.fillStyle = '#090d16';
     g.fillRect(wx(883), wz(-335), sw(54), sh(670));
 
-    // Blast Pads (Yellow/Black Hazard Ends)
     g.fillStyle = '#1e293b';
     g.fillRect(wx(883), wz(-368), sw(54), sh(33));
     g.fillRect(wx(883), wz(335), sw(54), sh(33));
 
-    // 4. Crisp Yellow Taxiway Centerlines (Drawn AFTER tarmac so zero overlap!)
     g.strokeStyle = '#facc15';
     g.lineWidth = 7;
     g.beginPath();
@@ -2852,12 +2864,10 @@ export function buildCityWorld(scene, renderer, opts = {}) {
       g.stroke();
     });
 
-    // Entry Boulevard Double Yellow Line
     g.lineWidth = 4;
     g.beginPath(); g.moveTo(wx(482), wz(-1)); g.lineTo(wx(674), wz(-1)); g.stroke();
     g.beginPath(); g.moveTo(wx(482), wz(1));  g.lineTo(wx(674), wz(1));  g.stroke();
 
-    // 5. Runway White Outline, Piano Keys, Center Dashes & "01" / "19" Markings
     g.strokeStyle = '#00f0ff';
     g.lineWidth = 5;
     g.strokeRect(wx(882), wz(-336), sw(56), sh(672));
@@ -2890,7 +2900,6 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     g.fillText('19', 0, 0);
     g.restore();
 
-    // 6. Crisp Single Helipad Circle Baked Directly at (x: 565, z: 245)
     g.fillStyle = '#0b101b';
     g.beginPath(); g.arc(wx(565), wz(245), sw(28), 0, Math.PI * 2); g.fill();
     g.strokeStyle = '#ff2a85'; g.lineWidth = 10;
@@ -2907,7 +2916,6 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     return tex;
   }
 
-  // Single 1-Draw-Call Airport Surface (Zero Z-Fighting, Visible From Across the Map!)
   const airportApron = new THREE.Mesh(
     new THREE.BoxGeometry(540, 0.4, 760),
     new THREE.MeshStandardMaterial({ map: createAirportMasterTex(), roughness: 0.62, metalness: 0.16 })
@@ -2923,14 +2931,14 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   }
   mapStructures.push({ minX: RUNWAY_X - 27, maxX: RUNWAY_X + 27, minZ: -335, maxZ: 335, color: '#22c55e', label: 'RWY' });
 
-  const rwWhite = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
   const rwCyan = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
   const rwYellow = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
   const papiRedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
 
   const heliSign = createDoubleSidedSign(24, 4.4, 'AIRPORT HELIPAD', 'NEON VICE CHOPPER • PRESS [F]', '#090e1c', '#831843', '#00f0ff');
   heliSign.position.set(airportHelipadPos.x, 6.2, airportHelipadPos.z + 32);
-  scene.add(freezeStatic(heliSign));
+  airportDetailGroup.add(freezeStatic(heliSign));
+
   function createAirportRunwayTrailTex() {
     const c = document.createElement('canvas'); c.width = 256; c.height = 256;
     const g = c.getContext('2d');
@@ -3014,7 +3022,6 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     tex.colorSpace = THREE.SRGBColorSpace; return tex;
   }
 
-  // --- 4 MASSIVE ARCHITECTURAL AIRCRAFT HANGARS (64m x 64m x 26m) ---
   const airportHangarBays = [
     { x: 548, z: -315, yaw: Math.PI / 2, label: 'BAY 1: STARTER PROP' },
     { x: 548, z: -240, yaw: Math.PI / 2, label: 'BAY 2: RAPTOR FIGHTER' },
@@ -3061,8 +3068,9 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     scene.add(
       freezeStatic(backW), freezeStatic(northW), freezeStatic(southW),
       freezeStatic(roof), freezeStatic(roofCrown), freezeStatic(frontBeam),
-      freezeStatic(pillarN), freezeStatic(pillarS), freezeStatic(sign)
+      freezeStatic(pillarN), freezeStatic(pillarS)
     );
+    airportDetailGroup.add(freezeStatic(sign));
 
     [-16, 16].forEach((oz) => {
       hangarLedPositions.push([bay.x - 12, hH - 0.5, bay.z + oz]);
@@ -3079,12 +3087,12 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     dummy.position.set(lx, ly, lz); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
     hangarLedInst.setMatrixAt(i, dummy.matrix);
   });
-  hangarLedInst.instanceMatrix.needsUpdate = true; scene.add(freezeStatic(hangarLedInst));
+  hangarLedInst.instanceMatrix.needsUpdate = true; airportDetailGroup.add(freezeStatic(hangarLedInst));
+
   const rwySign = createDoubleSidedSign(34, 5.6, 'RUNWAY 01 TAKEOFF (670m)', 'TURN NORTH • [W]+[SHIFT] THEN [SPACE]', '#090e1c', '#064e3b', '#22c55e');
   rwySign.position.set(812, 7.8, 352);
-  scene.add(freezeStatic(rwySign));
+  airportDetailGroup.add(freezeStatic(rwySign));
 
-  // --- SLEEK WIDE 11m AIRPORT RUNWAY TRAIL (Steady Low-Profile Aviation Edge Glow, No Jumping!) ---
   const airportTrailTex = createAirportRunwayTrailTex();
   const airportTrailMat = new THREE.MeshBasicMaterial({
     map: airportTrailTex,
@@ -3186,7 +3194,6 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     airportTrailMesh.geometry = geo;
     airportTrailMesh.visible = true;
 
-    // Sleek low-profile 0.48m glowing runway edge strips (realistic, never jumping!)
     airportTrailWallsMesh.geometry.dispose();
     airportTrailWallsMesh.geometry = createWideTrailBoundaryWallsGeo(curve, halfW + 0.2, 0.48, segs, 0.22);
     airportTrailWallsMesh.visible = true;
@@ -3194,7 +3201,6 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     activeAirportTaxiWaypoints = sampledPts;
   }
 
-  // --- CENTER INFIELD: MULTI-LEVEL INTERNATIONAL TERMINAL 1 + JETWAYS + ROTATING ATC TOWER ---
   const atcConcreteMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.25 });
   const atcAccentMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.35, metalness: 0.6 });
   const termGlassMat = new THREE.MeshStandardMaterial({ map: createTerminalGlassTex(), roughness: 0.15, metalness: 0.72 });
@@ -3215,7 +3221,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     const rBar = new THREE.Mesh(new THREE.BoxGeometry(11.0, 2.2, 0.8), atcConcreteMat); rBar.position.y = 3.2;
     const rTip = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 8), papiRedMat); rTip.position.y = 5.0;
     radarGroup.add(rPedestal, rBar, rTip);
-    scene.add(radarGroup);
+    airportDetailGroup.add(radarGroup);
     airportProps.radar = radarGroup;
     airportProps.beacons.push({ mesh: rTip, phase: 0 });
     colliders.push({ shape: 'box', minX: ax - 13, maxX: ax + 13, minZ: az - 13, maxZ: az + 13, maxY: 64 });
@@ -3230,7 +3236,8 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     const skylight = new THREE.Mesh(new THREE.BoxGeometry(18, 2.0, 124), new THREE.MeshBasicMaterial({ color: 0xbae6fd })); skylight.position.set(tx, 27.8, tz);
     const termSign = createDoubleSidedSign(46, 6.4, 'NEON VICE INTERNATIONAL TERMINAL', 'GATES A1-A3 • DEPARTURES & RUNWAY 01', '#090e1c', '#0c4a6e', '#00f0ff');
     termSign.position.set(tx - 24, 31.5, tz); termSign.rotation.y = -Math.PI / 2;
-    scene.add(freezeStatic(baseHall), freezeStatic(upperConcourse), freezeStatic(wingRoof), freezeStatic(roofTrim), freezeStatic(skylight), freezeStatic(termSign));
+    scene.add(freezeStatic(baseHall), freezeStatic(upperConcourse), freezeStatic(wingRoof), freezeStatic(roofTrim), freezeStatic(skylight));
+    airportDetailGroup.add(freezeStatic(termSign));
 
     [32, 80, 128].forEach((gz, idx) => {
       const bridge = new THREE.Mesh(new THREE.BoxGeometry(28, 4.2, 5.2), atcConcreteMat); bridge.position.set(tx - 34, 9.5, gz);
@@ -3238,13 +3245,12 @@ export function buildCityWorld(scene, renderer, opts = {}) {
       const rotunda = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 11.5, 10), hangarRibMat); rotunda.position.set(tx - 48, 5.75, gz);
       const gateSign = createDoubleSidedSign(10, 2.8, `GATE A${idx + 1}`, 'BOARDING', '#090e1c', '#064e3b', '#22c55e');
       gateSign.position.set(tx - 48, 13.5, gz); gateSign.rotation.y = -Math.PI / 2;
-      scene.add(freezeStatic(bridge), freezeStatic(bridgeGlass), freezeStatic(rotunda), freezeStatic(gateSign));
+      airportDetailGroup.add(freezeStatic(bridge), freezeStatic(bridgeGlass), freezeStatic(rotunda), freezeStatic(gateSign));
     });
 
     colliders.push({ shape: 'box', minX: tx - 23, maxX: tx + 23, minZ: tz - 72, maxZ: tz + 72, maxY: 28 });
   }
 
-  // --- AIRPORT DETAILS: WINDSOCK, JET-A1 FUEL DEPOT, SECURITY FENCE & APRON FLOODLIGHTS ---
   {
     const wx = 858, wz = 248;
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 13, 8), atcConcreteMat); pole.position.set(wx, 6.5, wz);
@@ -3256,7 +3262,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
       seg.rotation.z = Math.PI / 2; seg.position.x = 0.9 + s * 1.35;
       sockPivot.add(seg);
     }
-    scene.add(freezeStatic(pole), sockPivot);
+    airportDetailGroup.add(freezeStatic(pole), sockPivot);
     airportProps.windsock = sockPivot;
   }
 
@@ -3274,7 +3280,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     });
     const fuelSign = createDoubleSidedSign(20, 4.0, 'JET-A1 FUEL DEPOT', 'NO SMOKING • AVIATION GRADE', '#090e1c', '#9a3412', '#facc15');
     fuelSign.position.set(561, 8.5, 330);
-    scene.add(freezeStatic(fuelSign));
+    airportDetailGroup.add(freezeStatic(fuelSign));
   }
 
   const fenceMat = new THREE.MeshBasicMaterial({ map: createAirportFenceTex(), transparent: true, side: THREE.DoubleSide, depthWrite: false });
@@ -3291,7 +3297,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     panel.position.set(seg.x, 4.6, seg.z); panel.rotation.y = seg.rotY;
     const topRail = new THREE.Mesh(new THREE.BoxGeometry(seg.len, 0.25, 0.25), hangarRibMat);
     topRail.position.set(seg.x, 7.25, seg.z); topRail.rotation.y = seg.rotY;
-    scene.add(freezeStatic(panel), freezeStatic(topRail));
+    airportDetailGroup.add(freezeStatic(panel), freezeStatic(topRail));
 
     const steps = Math.floor(seg.len / 36);
     for (let k = 0; k <= steps; k++) {
@@ -3306,13 +3312,13 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     dummy.position.set(px, 3.8, pz); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
     fencePostInst.setMatrixAt(i, dummy.matrix);
   });
-  fencePostInst.instanceMatrix.needsUpdate = true; scene.add(freezeStatic(fencePostInst));
+  fencePostInst.instanceMatrix.needsUpdate = true; airportDetailGroup.add(freezeStatic(fencePostInst));
 
   [-17, 17].forEach((gz) => {
     const booth = new THREE.Mesh(new THREE.BoxGeometry(7.5, 4.8, 5.0), atcConcreteMat); booth.position.set(498, 2.4, gz);
     const glass = new THREE.Mesh(new THREE.BoxGeometry(7.7, 1.8, 5.2), termGlassMat); glass.position.set(498, 3.2, gz);
     const roof = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.6, 6.4), hangarRoofMat); roof.position.set(498, 5.1, gz);
-    scene.add(freezeStatic(booth), freezeStatic(glass), freezeStatic(roof));
+    airportDetailGroup.add(freezeStatic(booth), freezeStatic(glass), freezeStatic(roof));
     colliders.push({ shape: 'box', minX: 494, maxX: 502, minZ: gz - 2.8, maxZ: gz + 2.8, maxY: 6 });
   });
 
@@ -3328,36 +3334,22 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     dummy.position.set(lx, 28.4, lz); dummy.updateMatrix(); apHeadInst.setMatrixAt(i, dummy.matrix);
   });
   apPoleInst.instanceMatrix.needsUpdate = true; apHeadInst.instanceMatrix.needsUpdate = true;
-  scene.add(freezeStatic(apPoleInst), freezeStatic(apHeadInst));
+  airportDetailGroup.add(freezeStatic(apPoleInst), freezeStatic(apHeadInst));
 
-  // --- 6. SOUTH WATERFRONT PROMENADE, PAVILIONS & FLUSH PIER ---
+  // --- 6. COMPACT SOUTH WATERFRONT & PIER ---
   const southBoardwalk = new THREE.Mesh(
-    new THREE.BoxGeometry(888, 0.4, 72),
+    new THREE.BoxGeometry(888, 0.4, 24),
     new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.68 })
   );
-  southBoardwalk.position.set(0, -0.15, 480);
+  southBoardwalk.position.set(0, -0.15, 452);
   scene.add(freezeStatic(southBoardwalk));
 
-  const pavColors = [0x0ea5e9, 0xec4899, 0x10b981, 0xf59e0b, 0x8b5cf6, 0x06b6d4];
-  const pavPositions = [-350, -225, -100, 100, 225, 350];
-  pavPositions.forEach((px, i) => {
-    const pavW = 54, pavD = 28, pavH = 11 + (i % 2) * 5;
-    const pavMesh = new THREE.Mesh(new THREE.BoxGeometry(pavW, pavH, pavD), buildingMats[i % buildingMats.length]);
-    pavMesh.position.set(px, pavH / 2, 476);
-    const awning = new THREE.Mesh(new THREE.BoxGeometry(pavW + 3, 0.7, pavD + 3), new THREE.MeshBasicMaterial({ color: pavColors[i] }));
-    awning.position.set(px, pavH + 0.35, 476);
-    scene.add(freezeStatic(pavMesh), freezeStatic(awning));
-    const pCol = { shape: 'box', minX: px - pavW / 2, maxX: px + pavW / 2, minZ: 476 - pavD / 2, maxZ: 476 + pavD / 2, maxY: pavH };
-    colliders.push(pCol);
-    mapStructures.push({ ...pCol, color: '#38bdf8', label: '' });
-  });
-
-  const southPier = new THREE.Mesh(new THREE.BoxGeometry(28, 0.6, 130), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 }));
-  southPier.position.set(0, -0.25, 580);
+  const southPier = new THREE.Mesh(new THREE.BoxGeometry(28, 0.6, 100), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 }));
+  southPier.position.set(0, -0.25, 510);
   scene.add(freezeStatic(southPier));
-  mapStructures.push({ minX: -14, maxX: 14, minZ: 515, maxZ: 645, color: '#38bdf8', label: 'PIER' });
+  mapStructures.push({ minX: -14, maxX: 14, minZ: 460, maxZ: 560, color: '#38bdf8', label: 'PIER' });
 
-  // --- 7. REALIGNED 10 WIDE-SPACED AERIAL SKY RINGS (Starts straight off North end of Runway 01!) ---
+  // --- 7. 10 WIDE-SPACED AERIAL SKY RINGS ---
   const ringCoords = [
     new THREE.Vector3( 910,  54, -470),
     new THREE.Vector3( 760,  88, -820),
@@ -3387,17 +3379,49 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     planeRings.forEach((r) => { r.passed = false; r.mat.color.setHex(0xffbe0b); r.mat.opacity = 0.94; r.mesh.visible = true; });
   }
 
-  // --- OPTIMIZED TREES & STREETLAMPS ---
+  // --- HQ-ONLY ANIMATED CYBERPUNK PALM TREES (4 TOTAL) & OPTIMIZED STREETLAMPS ---
   const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 });
-  const MAX_TREES = isMobile ? 24 : 44;
-  const barkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.92 });
-  const trunkGeo = new THREE.CylinderGeometry(0.24, 0.44, 3.6, 6);
-  const canopyGeo = new THREE.DodecahedronGeometry(1.95, 1);
+  const hqTrees = [];
+  const barkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.88 });
+  const frondGreenMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.55, metalness: 0.15, side: THREE.DoubleSide });
+  const frondNeonMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x0891b2, emissiveIntensity: 0.35, roughness: 0.4, side: THREE.DoubleSide });
 
-  const treeTrunkInst = new THREE.InstancedMesh(trunkGeo, barkMat, MAX_TREES);
-  const oakCanopyInst = new THREE.InstancedMesh(canopyGeo, new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.76 }), MAX_TREES);
-  const sakuraCanopyInst = new THREE.InstancedMesh(canopyGeo, new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.65 }), MAX_TREES);
-  scene.add(treeTrunkInst, oakCanopyInst, sakuraCanopyInst);
+  function placeAnimatedHqTree(tx, tz, seed) {
+    const grp = new THREE.Group();
+    grp.position.set(tx, 0.72, tz);
+
+    let curY = 0;
+    let curX = 0;
+    for (let s = 0; s < 5; s++) {
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.28 - s * 0.03, 0.34 - s * 0.03, 1.35, 7), barkMat);
+      seg.position.set(curX, curY + 0.65, 0);
+      seg.rotation.z = -0.05 * s;
+      grp.add(seg);
+      curY += 1.25;
+      curX += 0.08 * s;
+    }
+
+    const crown = new THREE.Group();
+    crown.position.set(curX, curY, 0);
+    const frondMat = seed % 2 === 0 ? frondGreenMat : frondNeonMat;
+    for (let f = 0; f < 7; f++) {
+      const ang = (f / 7) * Math.PI * 2;
+      const frondPivot = new THREE.Group();
+      frondPivot.rotation.y = ang;
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 3.2), frondMat);
+      leaf.position.set(0, 0.15, 1.6);
+      leaf.rotation.x = 0.35;
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.06, 1.6), frondMat);
+      tip.position.set(0, -0.45, 3.6);
+      tip.rotation.x = 0.78;
+      frondPivot.add(leaf, tip);
+      crown.add(frondPivot);
+    }
+    grp.add(crown);
+    grp.rotation.y = ((seed * 53) % 628) / 100;
+    scene.add(grp);
+    hqTrees.push({ grp, crown, phase: seed * 1.3 });
+  }
 
   const totalLamps = (GRID_EXTENT * 2) * (GRID_EXTENT * 2) * 2;
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.3 });
@@ -3426,19 +3450,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
   const unitCylGeo = new THREE.CylinderGeometry(0.86, 1, 1, 16);
 
-  let bIdx = 0, lampIdx = 0, treeIdx = 0, oakCount = 0, sakuraCount = 0;
-
-  function placeOptimizedTree(tx, tz, seed) {
-    if (treeIdx >= MAX_TREES) return;
-    const sc = 0.88 + ((seed * 17) % 8) * 0.05;
-    const rotY = ((seed * 37) % 628) / 100;
-    dummy.position.set(tx, 1.8 * sc, tz); dummy.rotation.set(0, rotY, 0); dummy.scale.set(sc, sc, sc); dummy.updateMatrix();
-    treeTrunkInst.setMatrixAt(treeIdx, dummy.matrix);
-    dummy.position.set(tx, 4.65 * sc, tz); dummy.rotation.set(0.15, rotY, -0.1); dummy.scale.set(1.18 * sc, 0.92 * sc, 1.18 * sc); dummy.updateMatrix();
-    if (seed % 2 === 0) oakCanopyInst.setMatrixAt(oakCount++, dummy.matrix);
-    else sakuraCanopyInst.setMatrixAt(sakuraCount++, dummy.matrix);
-    treeIdx++;
-  }
+  let bIdx = 0, lampIdx = 0;
 
   function placeLamp(x, z, armDirX) {
     dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
@@ -3481,7 +3493,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
 
     if (flatHelipadName) addRooftopHelipad(flatHelipadName, cx, h + 0.52, cz, elevX, elevZ, w, depth);
 
-    if (!isMobile && Math.hypot(cx, cz) < 220) tower.castShadow = true;
+    if (!isMobile && Math.hypot(cx, cz) < 120) tower.castShadow = true;
     tower.receiveShadow = !isMobile;
     scene.add(freezeStatic(tower));
 
@@ -3535,7 +3547,6 @@ export function buildCityWorld(scene, renderer, opts = {}) {
         addStyledBuilding(swCX, maxZ - subD / 2, Math.max(14, swW - 4.5), Math.max(9, subD - 3.2), 28 + ((bIdx * 19) % 40), bIdx + 1, isDowntown, false);
       } else {
         sidewalkItems.push({ x: swCX, z: swCZ, w: swW, d: swD });
-        if (isBoulevardIndex(gx) && isBoulevardIndex(gz)) placeOptimizedTree(minX + 2.2, maxZ - 2.2, bIdx);
         const w = Math.min(swW - 4.5, 20 + ((bIdx * 7) % 8));
         const depth = Math.min(swD - 4.5, 20 + ((bIdx * 11) % 8));
         const h = heliName ? 56 : (isDowntown ? 46 + ((bIdx * 19) % 78) : 18 + ((bIdx * 13) % 42));
@@ -3545,8 +3556,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     }
   }
 
-  [[20, 90], [92, 90], [20, 20], [92, 20]].forEach(([hx, hz], idx) => placeOptimizedTree(hx, hz, idx + 1));
-  [-360, -180, -45, 45, 180, 360].forEach((bx, idx) => placeOptimizedTree(bx, 502, idx + 1));
+  hqTreeSpots.forEach(([hx, hz], idx) => placeAnimatedHqTree(hx, hz, idx + 1));
 
   const swInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.16, 1), sidewalkMat, sidewalkItems.length);
   sidewalkItems.forEach((s, i) => { dummy.position.set(s.x, 0.10, s.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(s.w, 1, s.d); dummy.updateMatrix(); swInst.setMatrixAt(i, dummy.matrix); });
@@ -3590,9 +3600,8 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     }
   }
 
-  treeTrunkInst.count = treeIdx; oakCanopyInst.count = oakCount; sakuraCanopyInst.count = sakuraCount;
   poleInst.count = lampIdx; armInst.count = lampIdx; bulbInst.count = lampIdx; poolInst.count = lampIdx;
-  [treeTrunkInst, oakCanopyInst, sakuraCanopyInst, poleInst, armInst, bulbInst, poolInst].forEach((inst) => {
+  [poleInst, armInst, bulbInst, poolInst].forEach((inst) => {
     inst.instanceMatrix.needsUpdate = true; freezeStatic(inst);
   });
 
@@ -3814,6 +3823,17 @@ export function buildCityWorld(scene, renderer, opts = {}) {
 
   applyTheme(1);
 
+  // Start heavy zone props hidden until within 20m of or inside each zone
+  cargoDetailGroup.visible = false;
+  trackDetailGroup.visible = false;
+  airportDetailGroup.visible = false;
+
+  function updateZoneLOD(_focusPos, { nearOrInCargo = false, nearOrInTrack = false, nearOrInAirport = false } = {}) {
+    cargoDetailGroup.visible = !!nearOrInCargo;
+    trackDetailGroup.visible = !!nearOrInTrack;
+    airportDetailGroup.visible = !!nearOrInAirport;
+  }
+
   function getSurfaceInfo(x, z, currentY = 0) {
     if (worldObj.getIslandSurfaceHeight) {
       const islY = worldObj.getIslandSurfaceHeight(x, z);
@@ -3844,7 +3864,8 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   }
 
   const worldObj = {
-    isMobile, decoPools,
+    isMobile, decoPools, hqTrees,
+    updateZoneLOD,
     hqZone, hqStartPos, garagePos, garageSpawnPos, northCargoZone, parkingZones,
     parkedCars: garageBatcher.parkedCars,
     stealParkedCar: garageBatcher.stealParkedCar,
@@ -3883,7 +3904,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
       { label: 'AIR', x: 750,  z: 0,    color: '#22c55e' },
       { label: 'TRK', x: raceGaragePos.x, z: raceGaragePos.z, color: '#ff2a85' },
       { label: 'CRG', x: northStartPos.x, z: northStartPos.z, color: '#10b981' },
-      { label: 'BAY', x: 0,    z: 540,  color: '#38bdf8' }
+      { label: 'BAY', x: 0,    z: 510,  color: '#38bdf8' }
     ],
     cycleTheme: () => applyTheme(themeIndex + 1),
     setThemeByIndex: (i) => applyTheme(i),
@@ -3923,7 +3944,14 @@ export function updateWorldProps(dt, world, focusPos = null, frameCount = 0) {
   if (world.trailTex) world.trailTex.offset.y -= dt * 2.4;
   if (world.airportTrailTex) world.airportTrailTex.offset.y -= dt * 2.6;
 
-  // Smooth subtle glow shimmer on trail boundaries (no jumping!)
+  if (world.hqTrees) {
+    for (let i = 0; i < world.hqTrees.length; i++) {
+      const t = world.hqTrees[i];
+      t.crown.rotation.z = Math.sin(worldBeaconTime * 1.9 + t.phase) * 0.07;
+      t.crown.rotation.x = Math.cos(worldBeaconTime * 1.4 + t.phase) * 0.05;
+    }
+  }
+
   if (world.deliveryTrailWallsMesh && world.deliveryTrailWallsMesh.visible) {
     world.deliveryTrailWallsMesh.scale.y = 1.0;
     world.deliveryTrailWallsMesh.material.opacity = 0.72 + Math.sin(worldBeaconTime * 3.5) * 0.18;
@@ -3942,7 +3970,7 @@ export function updateWorldProps(dt, world, focusPos = null, frameCount = 0) {
     }
   }
 
-  if (focusPos && focusPos.x > 360 && world.airportProps) {
+  if (focusPos && focusPos.x > 462 && world.airportProps) {
     airportAnimTime += dt;
     const ap = world.airportProps;
     if (ap.radar) ap.radar.rotation.y += dt * 1.1;
@@ -3955,7 +3983,7 @@ export function updateWorldProps(dt, world, focusPos = null, frameCount = 0) {
     }
   }
 
-  if (focusPos && focusPos.z < -260 && world.cargoProps) {
+  if (focusPos && focusPos.z < -450 && world.cargoProps) {
     cargoAnimTime += dt;
     const cp = world.cargoProps;
     for (const tr of cp.gantryTrolleys) tr.mesh.position.x = tr.baseX + Math.sin(cargoAnimTime * tr.speed + tr.phase) * tr.range;
@@ -3968,7 +3996,7 @@ export function updateWorldProps(dt, world, focusPos = null, frameCount = 0) {
     for (const bc of cp.beacons) bc.mesh.scale.setScalar(0.75 + Math.sin(cargoAnimTime * 5.0 + bc.phase) * 0.35);
   }
 
-  if (focusPos && focusPos.x < -380 && world.trackProps) {
+  if (focusPos && focusPos.x < -462 && world.trackProps) {
     trackAnimTime += dt;
     const tp = world.trackProps;
     for (const e of tp.embers) {
@@ -4148,8 +4176,20 @@ export function resolveBuildingCollision(pos, radius, colliders) {
       const closestZ = Math.max(box.minZ, Math.min(pos.z, box.maxZ));
       const dx = pos.x - closestX, dz = pos.z - closestZ;
       const distSq = dx * dx + dz * dz;
-      if (distSq < rSq) {
-        const dist = Math.sqrt(distSq) || 0.001;
+
+      if (distSq === 0) {
+        const penLeft = pos.x - box.minX;
+        const penRight = box.maxX - pos.x;
+        const penTop = pos.z - box.minZ;
+        const penBottom = box.maxZ - pos.z;
+        const minPen = Math.min(penLeft, penRight, penTop, penBottom);
+        if (minPen === penLeft) pos.x = box.minX - radius;
+        else if (minPen === penRight) pos.x = box.maxX + radius;
+        else if (minPen === penTop) pos.z = box.minZ - radius;
+        else pos.z = box.maxZ + radius;
+        hit = true;
+      } else if (distSq < rSq) {
+        const dist = Math.sqrt(distSq);
         pos.x += (dx / dist) * (radius - dist);
         pos.z += (dz / dist) * (radius - dist);
         hit = true;
@@ -4158,3 +4198,4 @@ export function resolveBuildingCollision(pos, radius, colliders) {
   }
   return hit;
 }
+

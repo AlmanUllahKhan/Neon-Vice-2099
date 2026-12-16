@@ -40,7 +40,6 @@ function loadCachedGLB(url, onLoad, onError) {
     });
 }
 
-// Merges static sub-meshes by material (including multi-material meshes) to slash draw calls while keeping 100% HD detail
 function mergeStaticPlaneMeshes(root) {
   try {
     root.updateMatrixWorld(true);
@@ -62,7 +61,7 @@ function mergeStaticPlaneMeshes(root) {
 
       if (!Array.isArray(child.material)) {
         const mat = child.material;
-        const key = getMaterialKey(mat, hasUv);
+        const key = `${mat.uuid}_${hasUv ? 'uv' : 'nouv'}`;
         if (!buckets.has(key)) buckets.set(key, { mat, geos: [] });
 
         const g = srcGeo.index ? srcGeo.toNonIndexed() : srcGeo.clone();
@@ -142,7 +141,9 @@ export class CyberCar {
     wheelSpinAxis = 'x', wheelSpinSign = 1, wheelSteerAxis = 'y', wheelSteerSign = 1,
     maxSpeed = 73, boostSpeed = 92, accelPower = 42, boostPower = 70,
     soundProfile = 'v12', boostAudioUrl = null, sourceTraffic = null,
-    isRaceStarter = false, isDeliveryStarter = false, animateWheels = true
+    isRaceStarter = false, isDeliveryStarter = false, animateWheels = true,
+    exhaustOffsets = [-0.48, 0.48], exhaustYRatio = 0.24, exhaustZOffset = 0.05,
+    boostScale = 1.0, useCustomBrakeBoxes = false
   }) {
     this.name = name;
     this.soundProfile = soundProfile;
@@ -160,6 +161,11 @@ export class CyberCar {
     this.isRaceStarter = isRaceStarter;
     this.isDeliveryStarter = isDeliveryStarter;
     this.animateWheels = animateWheels;
+    this.exhaustOffsets = exhaustOffsets;
+    this.exhaustYRatio = exhaustYRatio;
+    this.exhaustZOffset = exhaustZOffset;
+    this.boostScale = boostScale;
+    this.useCustomBrakeBoxes = useCustomBrakeBoxes;
     this.abandonedTimer = 0;
     this.needsGroundSnap = true;
 
@@ -180,7 +186,10 @@ export class CyberCar {
     this.glbSpinWheels = [];
     this.glbSteerWheels = [];
     this.boostFlames = [];
+    this.brakeLights = [];
+    this.glbBrakeMats = [];
     this.brakeMat = null;
+    this.boostTime = 0;
 
     this._addBoostFlames();
 
@@ -213,9 +222,28 @@ export class CyberCar {
     const bannedWheelNames = [
       'bumper', 'body', 'chassis', 'frame', 'hood', 'bonnet', 'trunk',
       'spoiler', 'wing', 'diffuser', 'splitter', 'skirt', 'fender',
-      'door', 'roof', 'glass', 'window', 'light', 'lamp', 'grill',
-      'exhaust', 'seat', 'interior', 'mirror', 'plate', 'badge', 'logo', 'caliper'
+      'door', 'roof', 'glass', 'window', 'light', 'lamp', 'grill', 'grille',
+      'exhaust', 'seat', 'interior', 'mirror', 'plate', 'badge', 'logo', 'caliper',
+      'rear', 'tail', 'vent', 'canard', 'lip', 'headlight', 'taillight', 'intak'
     ];
+
+    const isBannedNodeOrAncestor = (node) => {
+      let cur = node;
+      while (cur) {
+        const cn = (cur.name || '').toLowerCase();
+        if (cn && bannedWheelNames.some((b) => cn.includes(b))) return true;
+        cur = cur.parent;
+      }
+      return false;
+    };
+
+    const isNamedWheel = (name) => {
+      const n = (name || '').toLowerCase();
+      return (
+        n.includes('wheel') || n.includes('tire') || n.includes('tyre') ||
+        n.includes('rim') || n.includes('roda') || n.includes('pneu') || n.includes('llanta')
+      );
+    };
 
     loadCachedGLB(
       url,
@@ -228,18 +256,8 @@ export class CyberCar {
         const namedWheelCandidates = [];
 
         model.traverse((child) => {
-          if (child.name) {
-            const objName = child.name.toLowerCase();
-            const isBanned = bannedWheelNames.some((b) => objName.includes(b));
-            if (
-              !isBanned &&
-              (objName.includes('wheel') || objName.includes('tire') ||
-               objName.includes('tyre') || objName.includes('rim') ||
-               objName.includes('roda') || objName.includes('pneu') ||
-               objName.includes('llanta'))
-            ) {
-              namedWheelCandidates.push(child);
-            }
+          if (child.name && isNamedWheel(child.name) && !isBannedNodeOrAncestor(child)) {
+            namedWheelCandidates.push(child);
           }
           if (!child.isMesh) return;
           const n = child.name.toLowerCase();
@@ -304,19 +322,20 @@ export class CyberCar {
         const localCarSize = localCarBox.getSize(new THREE.Vector3());
 
         const isTrueRoundWheel = (node) => {
-          const nl = (node.name || '').toLowerCase();
-          if (bannedWheelNames.some((b) => nl.includes(b))) return false;
+          if (isBannedNodeOrAncestor(node)) return false;
           const b = new THREE.Box3().setFromObject(node);
           if (b.isEmpty()) return false;
           const s = b.getSize(new THREE.Vector3());
           const c = b.getCenter(new THREE.Vector3());
 
-          const onOuterSide = Math.abs(c.x - localCarCenter.x) > localCarSize.x * 0.28;
-          const nearBottom = c.y < localCarBox.min.y + localCarSize.y * 0.52;
+          const nearBottom = c.y < localCarBox.min.y + localCarSize.y * 0.44;
           const maxYZ = Math.max(s.y, s.z);
-          const circularSide = maxYZ > 0.32 && maxYZ < 1.35 && Math.abs(s.y - s.z) < maxYZ * 0.25;
-          const narrowWidth = s.x > 0.08 && s.x < maxYZ * 0.85;
-          return onOuterSide && nearBottom && circularSide && narrowWidth;
+          const circularSide = maxYZ > 0.26 && maxYZ < 1.65 && Math.abs(s.y - s.z) < maxYZ * 0.25;
+          // Reject thin front/rear lips, splitters, or plates
+          const hasDepth = s.z > 0.22;
+          const onOuterSide = Math.abs(c.x - localCarCenter.x) > localCarSize.x * 0.34 && s.x < 0.95;
+          const isWideAxle = s.x > localCarSize.x * 0.55 && Math.abs(c.z - localCarCenter.z) > localCarSize.z * 0.16;
+          return nearBottom && circularSide && hasDepth && (onOuterSide || isWideAxle);
         };
 
         let uniqueWheels = [];
@@ -331,20 +350,70 @@ export class CyberCar {
             return isTrueRoundWheel(node);
           });
 
-          if (uniqueWheels.length < 4) {
-            const strictCornerMeshes = [];
-            model.traverse((child) => {
-              if (!child.isMesh || !child.visible) return;
-              if (isTrueRoundWheel(child)) strictCornerMeshes.push(child);
-            });
-            if (strictCornerMeshes.length >= 4 && strictCornerMeshes.length <= 16) {
-              uniqueWheels = strictCornerMeshes;
+          const strictCornerMeshes = [];
+          model.traverse((child) => {
+            if (!child.isMesh || !child.visible) return;
+            if (isTrueRoundWheel(child)) {
+              let alreadyCovered = false;
+              let p = child;
+              while (p) {
+                if (uniqueWheels.includes(p)) { alreadyCovered = true; break; }
+                p = p.parent;
+              }
+              if (!alreadyCovered) strictCornerMeshes.push(child);
             }
+          });
+          if (strictCornerMeshes.length > 0 && uniqueWheels.length + strictCornerMeshes.length <= 16) {
+            uniqueWheels = uniqueWheels.concat(strictCornerMeshes);
           }
         }
 
         this.root.add(pivot);
         this.root.updateMatrixWorld(true);
+
+        const rearZ = localCarBox.min.z + this.exhaustZOffset;
+        const exhaustY = localCarBox.min.y + localCarSize.y * this.exhaustYRatio;
+        const brakeY = localCarBox.min.y + localCarSize.y * 0.52;
+        this._addBoostFlames(rearZ, exhaustY);
+
+        if (this.useCustomBrakeBoxes) {
+          this._addBrakeLights(rearZ, localCarSize.x * 0.45, brakeY);
+        } else {
+          this.glbBrakeMats = [];
+          pivot.traverse((child) => {
+            if (!child.isMesh || !child.visible || !child.material) return;
+            const b = new THREE.Box3().setFromObject(child);
+            const c = b.getCenter(new THREE.Vector3());
+            const isAtRear = c.z < localCarBox.min.z + localCarSize.z * 0.24;
+            if (!isAtRear) return;
+
+            const mName = (child.name || '').toLowerCase();
+            const mats = Array.isArray(child.material) ? child.material : [child.material];
+            let matched = false;
+            const updated = mats.map((m) => {
+              const matName = (m.name || '').toLowerCase();
+              const isNamedTail =
+                matName.includes('tail') || matName.includes('brake') || matName.includes('rear') ||
+                matName.includes('light') || matName.includes('lamp') || matName.includes('led') ||
+                mName.includes('tail') || mName.includes('brake') || mName.includes('light');
+              const isReddish = m.color && m.color.r > 0.45 && m.color.g < 0.25 && m.color.b < 0.25;
+              if (isNamedTail || isReddish) {
+                const cm = m.clone();
+                cm.userData.baseEmissive = cm.emissive ? cm.emissive.getHex() : 0x000000;
+                cm.userData.baseIntensity = cm.emissiveIntensity !== undefined ? cm.emissiveIntensity : 0;
+                this.glbBrakeMats.push(cm);
+                matched = true;
+                return cm;
+              }
+              return m;
+            });
+            if (matched) child.material = Array.isArray(child.material) ? updated : updated[0];
+          });
+
+          if (this.glbBrakeMats.length === 0) {
+            this._addBrakeLights(localCarBox.min.z + 0.02, localCarSize.x * 0.44, brakeY);
+          }
+        }
 
         if (!this.animateWheels || uniqueWheels.length === 0) return;
 
@@ -358,7 +427,10 @@ export class CyberCar {
           this.glbSpinWheels.push(spinPivot);
 
           const nl = (node.name || '').toLowerCase();
-          const isFront = nl.includes('front') || nl.includes('fl') || nl.includes('fr') || localInRoot.z > localCarCenter.z + 0.35;
+          const hasWheelWord = isNamedWheel(node.name);
+          const isFront =
+            (hasWheelWord && (nl.includes('front') || nl.includes('fl') || nl.includes('fr'))) ||
+            (localInRoot.z > localCarCenter.z + 0.65 && Math.abs(localInRoot.x - localCarCenter.x) > localCarSize.x * 0.34);
           if (isFront) {
             const steerPivot = this._wrapInRootPivot(spinPivot);
             if (steerPivot) this.glbSteerWheels.push(steerPivot);
@@ -369,17 +441,77 @@ export class CyberCar {
     );
   }
 
-  _addBoostFlames() {
-    const flameGeo = new THREE.ConeGeometry(0.22, 1.6, 8);
-    flameGeo.rotateX(-Math.PI / 2);
-    const flameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.9 });
-    const rearZ = -(this.modelSize * 0.52 + 0.4);
-    [-0.5, 0.5].forEach((ex) => {
-      const flame = new THREE.Mesh(flameGeo, flameMat);
-      flame.position.set(ex, 0.52, rearZ);
-      flame.visible = false;
-      this.root.add(flame);
-      this.boostFlames.push(flame);
+  _addBoostFlames(rearZ = -(this.modelSize * 0.50), exhaustY = 0.46) {
+    this.boostFlames.forEach((f) => this.root.remove(f));
+    this.boostFlames = [];
+
+    const sc = this.boostScale || 1.0;
+    const outerGeo = new THREE.ConeGeometry(0.24 * sc, 2.3 * sc, 10);
+    outerGeo.rotateX(-Math.PI / 2);
+    outerGeo.translate(0, 0, -1.15 * sc);
+
+    const innerGeo = new THREE.ConeGeometry(0.11 * sc, 1.35 * sc, 8);
+    innerGeo.rotateX(-Math.PI / 2);
+    innerGeo.translate(0, 0, -0.68 * sc);
+
+    const ringGeo = new THREE.TorusGeometry(0.20 * sc, 0.035 * sc, 6, 14);
+
+    const outerMat = new THREE.MeshBasicMaterial({
+      color: 0x00f0ff, transparent: true, opacity: 0.85,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const innerMat = new THREE.MeshBasicMaterial({
+      color: 0xfef08a, transparent: true, opacity: 0.96,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0xe879f9, transparent: true, opacity: 0.8,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+
+    const offsets = Array.isArray(this.exhaustOffsets) && this.exhaustOffsets.length > 0
+      ? this.exhaustOffsets
+      : [-0.48, 0.48];
+
+    offsets.forEach((ex) => {
+      const grp = new THREE.Group();
+      grp.position.set(ex, exhaustY, rearZ);
+      const outer = new THREE.Mesh(outerGeo, outerMat);
+      const inner = new THREE.Mesh(innerGeo, innerMat);
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.position.z = -0.55 * sc;
+      grp.add(outer, inner, ring);
+      grp.userData.ring = ring;
+      grp.userData.ringSpan = 1.6 * sc;
+      grp.visible = false;
+      this.root.add(grp);
+      this.boostFlames.push(grp);
+    });
+  }
+
+  _addBrakeLights(rearZ, halfW, lightY) {
+    this.brakeLights.forEach((b) => this.root.remove(b));
+    this.brakeLights = [];
+
+    this.brakeMat = new THREE.MeshBasicMaterial({
+      color: 0xff1133, transparent: true, opacity: 0.96,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const barW = Math.max(0.38, halfW * 0.42);
+    const barGeo = new THREE.BoxGeometry(barW, 0.09, 0.06);
+    const glowGeo = new THREE.PlaneGeometry(barW * 1.45, 0.28);
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: 0xff0022, transparent: true, opacity: 0.45,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    });
+
+    [-halfW * 0.64, halfW * 0.64].forEach((lx) => {
+      const grp = new THREE.Group();
+      grp.position.set(lx, lightY, rearZ - 0.02);
+      grp.add(new THREE.Mesh(barGeo, this.brakeMat), new THREE.Mesh(glowGeo, glowMat));
+      grp.visible = false;
+      this.root.add(grp);
+      this.brakeLights.push(grp);
     });
   }
 
@@ -388,7 +520,6 @@ export class CyberCar {
     const carbonMat = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.5, roughness: 0.35 });
     const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x0f172a, metalness: 0.9, roughness: 0.06, clearcoat: 1.0 });
     const ledAccent = new THREE.MeshBasicMaterial({ color: accentColor });
-    this.brakeMat = new THREE.MeshBasicMaterial({ color: 0xff1e42 });
 
     const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.65, 5.8), paintMat);
     body.position.y = 0.72;
@@ -401,6 +532,8 @@ export class CyberCar {
     const wing = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.1, 0.48), carbonMat);
     wing.position.set(0, 1.45, -2.65);
     this.root.add(wing);
+
+    this._addBrakeLights(-2.9, 1.15, 0.82);
 
     const wheelGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.42, 14);
     wheelGeo.rotateZ(Math.PI / 2);
@@ -535,12 +668,31 @@ export class CyberCar {
       this.glbSteerWheels.forEach((w) => { w.rotation[this.wheelSteerAxis] = steerVal; });
     }
 
-    this.boostFlames.forEach((f) => {
+    this.boostTime += dt * 28;
+    this.boostFlames.forEach((f, idx) => {
       f.visible = this.isBoosting;
-      if (this.isBoosting) f.scale.set(1, 1, 0.85 + Math.random() * 0.55);
+      if (this.isBoosting) {
+        const pulse = 0.85 + Math.sin(this.boostTime + idx * 1.7) * 0.25 + Math.random() * 0.3;
+        const rad = 0.92 + Math.sin(this.boostTime * 1.4) * 0.14;
+        f.scale.set(rad, rad, pulse * 1.15);
+        if (f.userData.ring) {
+          const rPhase = (this.boostTime * 0.18 + idx * 0.5) % 1;
+          f.userData.ring.position.z = -0.25 - rPhase * (f.userData.ringSpan || 1.6);
+          f.userData.ring.scale.setScalar(1.0 - rPhase * 0.55);
+        }
+      }
     });
 
-    if (this.brakeMat) this.brakeMat.color.setHex(accel < 0 || forceBrake ? 0xff3b5c : 0xb91c1c);
+    const braking = isControlled && (accel < 0 || forceBrake);
+    this.brakeLights.forEach((b) => { b.visible = braking; });
+    if (this.brakeMat) this.brakeMat.color.setHex(braking ? 0xff1e42 : 0x7f1d1d);
+    for (let i = 0; i < this.glbBrakeMats.length; i++) {
+      const m = this.glbBrakeMats[i];
+      if (m.emissive) {
+        m.emissive.setHex(braking ? 0xff0022 : m.userData.baseEmissive);
+        m.emissiveIntensity = braking ? 4.0 : m.userData.baseIntensity;
+      }
+    }
   }
 
   getSpeedKMH() {
@@ -580,7 +732,6 @@ export class Aircraft {
     this.roll = 0;
     this.speed = 0;
     this.vy = 0;
-    // Minimum 1500+ KM/H (315 * 4.8 = 1512 KM/H) for every plane!
     this.maxSpeed = maxSpeed || (type === 'heli' ? 68 : 315);
     this.boostSpeed = boostSpeed || (type === 'heli' ? 92 : 380);
     this.nitro = 100;
@@ -752,7 +903,6 @@ export class Aircraft {
     const accentMat = new THREE.MeshBasicMaterial({ color: accentColor });
 
     if (this.type === 'heli') {
-      // Classic Sleek Scout Helicopter with Custom Colors, Landing Skids & Tail Rotor
       const hull = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.55, 5.2), primaryMat);
       hull.position.y = 1.65;
       this.bodyGroup.add(hull);
@@ -766,7 +916,6 @@ export class Aircraft {
       cockpit.rotation.x = 0.18;
       this.bodyGroup.add(cockpit);
 
-      // Landing Skids
       [-1.05, 1.05].forEach((sx) => {
         const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 5.6, 8), darkMat);
         skid.rotation.x = Math.PI / 2;
@@ -868,7 +1017,6 @@ export class Aircraft {
     } else {
       const airborne = this.root.position.y > 0.45;
 
-      // Ground speed cap raised to 900 KM/H (187.5 * 4.8 = 900 KM/H); full 1500-2300 KM/H once airborne!
       const top = !airborne
         ? (this.isBoosting ? 187.5 : 145)
         : (this.isBoosting ? this.boostSpeed : this.maxSpeed);
@@ -895,7 +1043,6 @@ export class Aircraft {
         this.yaw += steer * (airborne ? 1.45 : 1.35) * dirSign * dt;
       }
 
-      // Take off anywhere on the map (runway, airport, or city streets!) once speed >= stallSpeed
       const canLift = airborne || this.speed >= stallSpeed;
 
       if (isControlled && accel > 0 && canLift) {
@@ -1317,8 +1464,10 @@ export class Tank {
     if (world.buildings) {
       for (const b of world.buildings) {
         if (b.collapsing) {
+          b.mesh.matrixAutoUpdate = true;
           b.mesh.position.y -= 28 * dt;
           b.mesh.rotation.z += 0.35 * dt;
+          b.mesh.updateMatrix();
           if (b.mesh.position.y < -60) {
             b.mesh.visible = false;
             b.collapsing = false;
