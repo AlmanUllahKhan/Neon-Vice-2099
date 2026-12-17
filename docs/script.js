@@ -16,28 +16,31 @@ const SITE_CONFIG = {
   screenshots: [
     {
       src: "screenshots/shot1.png",
+      tag: "SPACE & HOVER",
       title: "Gargantua Eclipse & Cyber Volt X",
       desc: "Flagship spaceship hovering with dynamic world lighting and live shadows."
     },
     {
       src: "screenshots/shot2.png",
+      tag: "GRAND PRIX",
       title: "Neon Vice Grand Prix",
       desc: "High-speed circuit with multi-biome trackside landmarks and rival racers."
     },
     {
       src: "screenshots/shot3.png",
+      tag: "AIRPORT & JETS",
       title: "International Airport & Hangars",
       desc: "Fighter jets, taxi trail to Runway 01, and smooth high-altitude flight."
     },
     {
       src: "screenshots/shot4.png",
+      tag: "HQ & OCEAN BAY",
       title: "Neon Vice HQ & South Bay",
       desc: "HQ estate, multi-floor parking towers, and 5-island ocean run."
     }
   ]
 };
 
-// Populate dynamic version, sizes, and SHA-256 values
 document.querySelectorAll(".js-version").forEach((el) => {
   el.textContent = SITE_CONFIG.version;
 });
@@ -56,7 +59,6 @@ if (macShaEl) macShaEl.textContent = SITE_CONFIG.downloads.macos.sha256;
 if (dlWinBtn) dlWinBtn.href = SITE_CONFIG.downloads.windows.url;
 if (dlMacBtn) dlMacBtn.href = SITE_CONFIG.downloads.macos.url;
 
-// Detect OS to highlight recommended card and hero CTA
 (function detectOS() {
   const ua = navigator.userAgent || "";
   const platform = navigator.platform || "";
@@ -92,7 +94,6 @@ if (dlMacBtn) dlMacBtn.href = SITE_CONFIG.downloads.macos.url;
   }
 })();
 
-// Render screenshot gallery
 const galleryGrid = document.getElementById("gallery-grid");
 const lightbox = document.getElementById("lightbox");
 const lbImg = document.getElementById("lightbox-img");
@@ -103,19 +104,29 @@ let currentShotIdx = 0;
 
 if (galleryGrid) {
   SITE_CONFIG.screenshots.forEach((shot, idx) => {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = "gallery-item";
-    item.setAttribute("aria-label", `Inspect ${shot.title}`);
-    item.innerHTML = `
-      <img src="${shot.src}" alt="${shot.title}" loading="lazy" />
-      <div class="gallery-caption">
-        <strong>${shot.title}</strong>
-        <span>${shot.desc}</span>
+    const card = document.createElement("div");
+    card.className = "shot-card";
+    card.setAttribute("role", "button");
+    card.tabIndex = 0;
+    card.setAttribute("aria-label", `Inspect ${shot.title}`);
+    card.innerHTML = `
+      <div class="shot-media">
+        <span class="shot-tag">${shot.tag || "CAPTURE"}</span>
+        <img src="${shot.src}" alt="${shot.title}" loading="lazy" />
+      </div>
+      <div class="shot-info">
+        <h3>${shot.title}</h3>
+        <p>${shot.desc}</p>
       </div>
     `;
-    item.addEventListener("click", () => openLightbox(idx));
-    galleryGrid.appendChild(item);
+    card.addEventListener("click", () => openLightbox(idx));
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        openLightbox(idx);
+      }
+    });
+    galleryGrid.appendChild(card);
   });
 }
 
@@ -156,7 +167,6 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "ArrowRight") openLightbox(currentShotIdx + 1);
 });
 
-// System requirements tabs
 document.querySelectorAll(".spec-tab").forEach((tab) => {
   tab.addEventListener("click", () => {
     const os = tab.dataset.os;
@@ -167,7 +177,6 @@ document.querySelectorAll(".spec-tab").forEach((tab) => {
   });
 });
 
-// Copy buttons (SHA-256 & macOS fix command)
 const toast = document.getElementById("toast");
 let toastTimer = null;
 
@@ -200,7 +209,6 @@ document.querySelectorAll(".copy-sha-btn").forEach((btn) => {
   });
 });
 
-// Mobile / compact nav toggle
 const navToggle = document.getElementById("nav-toggle");
 const navLinks = document.getElementById("nav-links");
 navToggle?.addEventListener("click", () => {
@@ -210,12 +218,18 @@ navLinks?.querySelectorAll("a").forEach((a) => {
   a.addEventListener("click", () => navLinks.classList.remove("open"));
 });
 
-// Subtle synthwave grid animation in hero canvas
 (function initHeroCanvas() {
   const heroCanvas = document.getElementById("hero-canvas");
   if (!heroCanvas) return;
   const ctx = heroCanvas.getContext("2d");
   let w = 0, h = 0;
+
+  const stars = Array.from({ length: 70 }, () => ({
+    x: Math.random(),
+    y: Math.random() * 0.52,
+    r: Math.random() * 1.5 + 0.5,
+    a: Math.random() * 0.7 + 0.25
+  }));
 
   function resize() {
     w = heroCanvas.width = heroCanvas.offsetWidth || window.innerWidth;
@@ -226,24 +240,62 @@ navLinks?.querySelectorAll("a").forEach((a) => {
 
   let offset = 0;
   function tick() {
-    offset = (offset + 0.6) % 40;
+    offset = (offset + 0.65) % 36;
     ctx.clearRect(0, 0, w, h);
 
-    const horizonY = h * 0.62;
-    ctx.strokeStyle = "rgba(0, 240, 255, 0.16)";
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.62);
+    skyGrad.addColorStop(0, "#050510");
+    skyGrad.addColorStop(0.55, "#120929");
+    skyGrad.addColorStop(1, "#2b0a3d");
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, w, h * 0.62);
+
+    for (const s of stars) {
+      ctx.fillStyle = `rgba(238, 242, 255, ${s.a})`;
+      ctx.beginPath();
+      ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const sunY = h * 0.43;
+    const sunR = Math.min(w, h) * 0.14;
+    const sunGrad = ctx.createLinearGradient(0, sunY - sunR, 0, sunY + sunR);
+    sunGrad.addColorStop(0, "#ffe600");
+    sunGrad.addColorStop(0.55, "#ff007f");
+    sunGrad.addColorStop(1, "#7928ca");
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(w / 2, sunY, sunR, 0, Math.PI * 2);
+    ctx.fillStyle = sunGrad;
+    ctx.fill();
+
+    ctx.fillStyle = "#16082e";
+    for (let i = 1; i <= 5; i++) {
+      const bandH = i * 2.2;
+      const bandY = sunY + sunR * (0.12 + i * 0.14);
+      ctx.fillRect(w / 2 - sunR, bandY, sunR * 2, bandH);
+    }
+    ctx.restore();
+
+    const horizonY = h * 0.6;
+    ctx.fillStyle = "#060612";
+    ctx.fillRect(0, horizonY, w, h - horizonY);
+
+    ctx.strokeStyle = "rgba(0, 245, 255, 0.28)";
     ctx.lineWidth = 1;
 
-    for (let i = -12; i <= 12; i++) {
-      const topX = w / 2 + i * 36;
-      const botX = w / 2 + i * 140;
+    for (let i = -14; i <= 14; i++) {
+      const topX = w / 2 + i * 32;
+      const botX = w / 2 + i * 150;
       ctx.beginPath();
       ctx.moveTo(topX, horizonY);
       ctx.lineTo(botX, h);
       ctx.stroke();
     }
 
-    for (let j = 0; j < 10; j++) {
-      const y = horizonY + ((j * 40 + offset) % (h - horizonY));
+    for (let j = 0; j < 11; j++) {
+      const progress = ((j * 36 + offset) % (h - horizonY)) / (h - horizonY);
+      const y = horizonY + Math.pow(progress, 1.55) * (h - horizonY);
       ctx.beginPath();
       ctx.moveTo(0, y);
       ctx.lineTo(w, y);
