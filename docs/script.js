@@ -213,8 +213,8 @@ navToggle?.addEventListener("click", () => {
 
 /* Secret Lifetime Visitor Counter (Invisible Button Next to Specs) */
 (function initSecretVisitorStats() {
-  const ns = SITE_CONFIG.counterNamespace;
-  const API_BASE = `https://api.counterapi.dev/v1/${ns}`;
+  const ns = encodeURIComponent(SITE_CONFIG.counterNamespace);
+  const API_BASE = `https://countapi.mileshilliard.com/api/v1/hit/${ns}`;
   const btn = document.getElementById("secret-stats-btn");
   const box = document.getElementById("secret-stats-box");
   const uniqueEl = document.getElementById("stat-unique");
@@ -230,22 +230,26 @@ navToggle?.addEventListener("click", () => {
     try { storage.setItem(key, val); } catch (_) {}
   }
 
-  async function callCounter(key, increment) {
-    const endpoint = increment ? `${API_BASE}/${key}/up` : `${API_BASE}/${key}`;
+  function extractCount(data) {
+    if (typeof data?.value === "number") return data.value;
+    if (typeof data?.count === "number") return data.count;
+    if (typeof data === "number") return data;
+    return null;
+  }
+
+  async function hitCounter(key) {
     try {
-      const res = await fetch(endpoint, { cache: "no-store" });
-      if (!res.ok) return increment ? null : 0;
+      const res = await fetch(`${API_BASE}-${encodeURIComponent(key)}`, { cache: "no-store" });
+      if (!res.ok) return null;
       const data = await res.json();
-      if (typeof data?.count === "number") return data.count;
-      if (typeof data?.value === "number") return data.value;
-      return null;
+      return extractCount(data);
     } catch (_) {
       return null;
     }
   }
 
   function formatCount(val) {
-    return typeof val === "number" ? val.toLocaleString() : "Offline";
+    return typeof val === "number" ? val.toLocaleString() : "Blocked / Offline";
   }
 
   function renderStats() {
@@ -254,31 +258,30 @@ navToggle?.addEventListener("click", () => {
   }
 
   async function trackVisitOnLoad() {
-    const alreadyUnique = Boolean(safeGet(localStorage, "nv2099_unique_v1"));
-    const alreadySession = Boolean(safeGet(sessionStorage, "nv2099_session_v1"));
+    const alreadyUnique = Boolean(safeGet(localStorage, "nv2099_unique_v2"));
+    const alreadySession = Boolean(safeGet(sessionStorage, "nv2099_session_v2"));
 
-    const [u, t] = await Promise.all([
-      callCounter("unique-visitors", !alreadyUnique),
-      callCounter("total-visits", !alreadySession)
-    ]);
+    const tasks = [];
+    if (!alreadyUnique) {
+      tasks.push(hitCounter("unique").then((v) => {
+        if (typeof v === "number") {
+          cache.unique = v;
+          safeSet(localStorage, "nv2099_unique_v2", "1");
+        }
+      }));
+    }
+    if (!alreadySession) {
+      tasks.push(hitCounter("total").then((v) => {
+        if (typeof v === "number") {
+          cache.total = v;
+          safeSet(sessionStorage, "nv2099_session_v2", "1");
+        }
+      }));
+    }
 
-    if (!alreadyUnique && typeof u === "number") safeSet(localStorage, "nv2099_unique_v1", "1");
-    if (!alreadySession && typeof t === "number") safeSet(sessionStorage, "nv2099_session_v1", "1");
-
-    if (typeof u === "number") cache.unique = u;
-    if (typeof t === "number") cache.total = t;
-  }
-
-  async function refreshLiveStats() {
-    renderStats();
-    const [u, t] = await Promise.all([
-      callCounter("unique-visitors", false),
-      callCounter("total-visits", false)
-    ]);
-    cache.unique = typeof u === "number" ? u : cache.unique;
-    cache.total = typeof t === "number" ? t : cache.total;
-    if (uniqueEl) uniqueEl.textContent = formatCount(cache.unique);
-    if (totalEl) totalEl.textContent = formatCount(cache.total);
+    if (tasks.length) {
+      await Promise.all(tasks);
+    }
   }
 
   trackVisitOnLoad();
@@ -290,7 +293,7 @@ navToggle?.addEventListener("click", () => {
       box.style.display = "none";
     } else {
       box.style.display = "block";
-      refreshLiveStats();
+      renderStats();
     }
   });
 
