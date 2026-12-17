@@ -3298,7 +3298,16 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     airportDetailGroup.add(freezeStatic(fuelSign));
   }
 
-    const fenceMat = new THREE.MeshBasicMaterial({
+  // Airport perimeter fence (alphaTest cutout avoids alpha-blended overdraw during flight)
+  const fenceSegments = [
+    { x: 752,  z: -378, len: 536, rotY: 0 },
+    { x: 752,  z:  378, len: 536, rotY: 0 },
+    { x: 1020, z:    0, len: 756, rotY: Math.PI / 2 },
+    { x: 484,  z: -201, len: 354, rotY: Math.PI / 2 },
+    { x: 484,  z:  201, len: 354, rotY: Math.PI / 2 }
+  ];
+
+  const fenceMat = new THREE.MeshBasicMaterial({
     map: createAirportFenceTex(),
     alphaTest: 0.4,
     side: THREE.DoubleSide
@@ -3312,7 +3321,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     topRail.position.set(seg.x, 7.25, seg.z); topRail.rotation.y = seg.rotY;
     airportDetailGroup.add(freezeStatic(panel), freezeStatic(topRail));
 
-    const steps = Math.floor(seg.len / 36);
+    const steps = Math.max(1, Math.floor(seg.len / 36));
     for (let k = 0; k <= steps; k++) {
       const off = -seg.len / 2 + (k / steps) * seg.len;
       const px = seg.rotY === 0 ? seg.x + off : seg.x;

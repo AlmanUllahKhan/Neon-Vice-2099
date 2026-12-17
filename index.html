@@ -2,170 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NEON VICE 2099 — 3D Open World</title>
   <link rel="stylesheet" href="/src/style.css" />
-  <style>
-    /* Built-in Splash Overlay */
-    #boot-splash {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      background:
-        radial-gradient(circle at 50% 42%, rgba(56, 189, 248, 0.22), transparent 55%),
-        radial-gradient(circle at 50% 60%, rgba(244, 114, 182, 0.16), transparent 60%),
-        #04060c;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      color: #f8fafc;
-      overflow: hidden;
-      transition: opacity 0.45s ease, transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-
-    #boot-splash.splash-done {
-      opacity: 0;
-      transform: scale(1.05);
-      pointer-events: none;
-    }
-
-    #boot-splash .sp-grid {
-      position: absolute;
-      inset: 0;
-      background-image:
-        linear-gradient(rgba(56, 189, 248, 0.12) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(244, 114, 182, 0.10) 1px, transparent 1px);
-      background-size: 36px 36px;
-      transform: perspective(360px) rotateX(62deg) translateY(90px);
-      transform-origin: center bottom;
-      animation: spGridMove 2.2s linear infinite;
-      opacity: 0.7;
-      pointer-events: none;
-    }
-
-    @keyframes spGridMove {
-      from { background-position: 0 0; }
-      to { background-position: 0 72px; }
-    }
-
-    #boot-splash .sp-logo-wrap {
-      position: relative;
-      z-index: 2;
-      width: clamp(110px, 24vh, 185px);
-      height: clamp(110px, 24vh, 185px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      animation: spPopIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-
-    #boot-splash .sp-ring {
-      position: absolute;
-      inset: -8px;
-      border-radius: 26px;
-      background: conic-gradient(from 0deg, #00f0ff, #ff2a85, #facc15, #a855f7, #00f0ff);
-      filter: blur(12px);
-      opacity: 0.85;
-      animation: spSpinGlow 3.2s linear infinite;
-    }
-
-    #boot-splash .sp-logo {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      border-radius: 20px;
-      object-fit: cover;
-      border: 2px solid rgba(255, 255, 255, 0.35);
-      box-shadow: 0 0 32px rgba(0, 240, 255, 0.45);
-    }
-
-    @keyframes spSpinGlow {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-
-    @keyframes spPopIn {
-      0% { opacity: 0; transform: scale(0.75) translateY(14px); }
-      100% { opacity: 1; transform: scale(1) translateY(0); }
-    }
-
-    #boot-splash .sp-title {
-      position: relative;
-      z-index: 2;
-      margin-top: clamp(10px, 2.2vh, 20px);
-      font-size: clamp(18px, 3.8vh, 26px);
-      font-weight: 900;
-      letter-spacing: 4px;
-      background: linear-gradient(90deg, #00f0ff, #f8fafc, #ff2a85);
-      -webkit-background-clip: text;
-      background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    #boot-splash .sp-subtitle {
-      position: relative;
-      z-index: 2;
-      margin-top: 4px;
-      font-size: clamp(9px, 1.5vh, 11px);
-      letter-spacing: 2.4px;
-      color: #94a3b8;
-    }
-
-    #boot-splash .sp-bar-track {
-      position: relative;
-      z-index: 2;
-      width: min(280px, 70vw);
-      height: 6px;
-      margin-top: clamp(12px, 2.4vh, 20px);
-      border-radius: 999px;
-      background: rgba(148, 163, 184, 0.18);
-      overflow: hidden;
-      border: 1px solid rgba(56, 189, 248, 0.35);
-    }
-
-    #boot-splash .sp-bar-fill {
-      height: 100%;
-      width: 0%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, #00f0ff, #ff2a85, #4ade80);
-      box-shadow: 0 0 14px #00f0ff;
-      animation: spLoadBar 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
-
-    @keyframes spLoadBar {
-      0% { width: 0%; }
-      45% { width: 58%; }
-      80% { width: 88%; }
-      100% { width: 100%; }
-    }
-
-    #boot-splash .sp-status {
-      position: relative;
-      z-index: 2;
-      margin-top: 8px;
-      font-size: clamp(8.5px, 1.4vh, 10px);
-      letter-spacing: 2px;
-      color: #38bdf8;
-    }
-  </style>
 </head>
 <body>
-  <!-- Splash Screen on Launch -->
-  <div id="boot-splash" aria-hidden="true">
-    <div class="sp-grid"></div>
-    <div class="sp-logo-wrap">
-      <div class="sp-ring"></div>
-      <img class="sp-logo" src="/assets/icon.png" alt="Neon Vice 2099" onerror="this.style.display='none'" />
-    </div>
-    <div class="sp-title">NEON VICE 2099</div>
-    <div class="sp-subtitle">EDITION v2.1.0 • INITIALIZING ENGINE</div>
-    <div class="sp-bar-track"><div class="sp-bar-fill"></div></div>
-    <div class="sp-status" id="sp-status-text">BOOTING 3D CITY MATRIX...</div>
-  </div>
-
   <canvas id="game-canvas"></canvas>
 
   <!-- Start Screen: Synthwave Grid (Zero Blur) -->
@@ -186,7 +27,7 @@
         <div class="build-meta">
           <span>3D OPEN WORLD</span>
           <span class="meta-sep">/</span>
-          <span class="ver-pill">v2.1.0</span>
+          <span class="ver-pill">v2.1.1</span>
         </div>
       </header>
 
@@ -216,6 +57,23 @@
           <span class="zone-chip z-pink">02 GRAND PRIX</span>
           <span class="zone-chip z-cyan">03 AIRPORT</span>
           <span class="zone-chip z-amber">04 NEON BAY</span>
+        </div>
+      </section>
+
+      <section class="controls-dock">
+        <div class="dock-head">
+          <span>FLIGHT & DRIVE CONTROLS</span>
+          <span class="panel-tag">PC</span>
+        </div>
+        <div class="key-grid">
+          <div class="ctrl-cell"><kbd>WASD</kbd><span>Move / Drive / Fly</span></div>
+          <div class="ctrl-cell"><kbd>MOUSE</kbd><span>Orbit Camera</span></div>
+          <div class="ctrl-cell"><kbd>F</kbd><span>Enter / Exit Vehicle</span></div>
+          <div class="ctrl-cell"><kbd>SHIFT</kbd><span>Sprint / Plasma Boost</span></div>
+          <div class="ctrl-cell"><kbd>SPACE</kbd><span>Brake / Jump / Takeoff</span></div>
+          <div class="ctrl-cell"><kbd>R</kbd><span>Toggle Synth Radio</span></div>
+          <div class="ctrl-cell"><kbd>L</kbd><span>Cycle World Theme</span></div>
+          <div class="ctrl-cell"><kbd>B / M / H</kbd><span>Shop / Missions / Cheats</span></div>
         </div>
       </section>
 
@@ -289,51 +147,6 @@
       </div>
     </button>
   </div>
-
-  <script>
-    (function () {
-      const splash = document.getElementById('boot-splash');
-      const statusEl = document.getElementById('sp-status-text');
-      const lines = [
-        'BOOTING 3D CITY MATRIX...',
-        'LOADING VEHICLES & AIRCRAFT...',
-        'SYNCING 60 FPS GPU PIPELINE...',
-        'READY FOR LAUNCH'
-      ];
-      let idx = 0;
-      const timer = setInterval(() => {
-        idx = Math.min(lines.length - 1, idx + 1);
-        if (statusEl) statusEl.textContent = lines[idx];
-      }, 520);
-
-      setTimeout(() => {
-        clearInterval(timer);
-        if (splash) {
-          splash.classList.add('splash-done');
-          setTimeout(() => splash.remove(), 520);
-        }
-      }, 2250);
-
-      const btnStart = document.getElementById('btn-start');
-      const startScreen = document.getElementById('start-screen');
-      const hud = document.getElementById('hud');
-      if (!btnStart || !startScreen || !hud) return;
-
-      btnStart.addEventListener('click', () => {
-        startScreen.classList.add('launching');
-        hud.classList.remove('hidden');
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            hud.classList.add('hud-enter');
-          });
-        });
-        setTimeout(() => {
-          startScreen.classList.add('hidden');
-          startScreen.classList.remove('launching');
-        }, 620);
-      }, { once: true });
-    })();
-  </script>
 
   <script type="module" src="/src/main.js"></script>
 </body>
