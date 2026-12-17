@@ -1,6 +1,7 @@
 const SITE_CONFIG = {
   version: "v2.1.1",
   repoBase: "https://github.com/AlmanUllahKhan/Neon-Vice-2099",
+  counterNamespace: "neon-vice-2099-alman",
   downloads: {
     windows: {
       url: "https://github.com/AlmanUllahKhan/Neon-Vice-2099/releases/download/v2.1.1/Neon.Vice.2099.Setup.2.1.1.exe",
@@ -58,41 +59,6 @@ if (winShaEl) winShaEl.textContent = SITE_CONFIG.downloads.windows.sha256;
 if (macShaEl) macShaEl.textContent = SITE_CONFIG.downloads.macos.sha256;
 if (dlWinBtn) dlWinBtn.href = SITE_CONFIG.downloads.windows.url;
 if (dlMacBtn) dlMacBtn.href = SITE_CONFIG.downloads.macos.url;
-
-(function detectOS() {
-  const ua = navigator.userAgent || "";
-  const platform = navigator.platform || "";
-  const isMac = /Mac/i.test(platform) || /Macintosh|Mac OS X/i.test(ua);
-  const isWin = /Win/i.test(platform) || /Windows/i.test(ua);
-
-  const osText = document.getElementById("os-detected-text");
-  const heroBtn = document.getElementById("hero-primary-dl");
-  const winRec = document.getElementById("win-recommended");
-  const macRec = document.getElementById("mac-recommended");
-  const winCard = document.getElementById("card-windows");
-  const macCard = document.getElementById("card-macos");
-
-  if (isMac) {
-    if (osText) osText.textContent = `Detected macOS • Direct Apple Silicon (${SITE_CONFIG.downloads.macos.size}) download`;
-    if (heroBtn) {
-      heroBtn.textContent = "Download for MacBook (.dmg)";
-      heroBtn.href = SITE_CONFIG.downloads.macos.url;
-      heroBtn.setAttribute("download", "");
-    }
-    if (macRec) macRec.classList.remove("hidden");
-    if (macCard) macCard.classList.add("recommended");
-    document.querySelectorAll('.spec-tab[data-os="macos"]').forEach((t) => t.click());
-  } else if (isWin) {
-    if (osText) osText.textContent = `Detected Windows • Direct Installer (${SITE_CONFIG.downloads.windows.size}) download`;
-    if (heroBtn) {
-      heroBtn.textContent = "Download for Windows (.exe)";
-      heroBtn.href = SITE_CONFIG.downloads.windows.url;
-      heroBtn.setAttribute("download", "");
-    }
-    if (winRec) winRec.classList.remove("hidden");
-    if (winCard) winCard.classList.add("recommended");
-  }
-})();
 
 const galleryGrid = document.getElementById("gallery-grid");
 const lightbox = document.getElementById("lightbox");
@@ -161,6 +127,12 @@ lightbox?.addEventListener("click", (e) => {
 });
 
 window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    const statsBox = document.getElementById("secret-stats-box");
+    if (statsBox && statsBox.style.display === "block") {
+      statsBox.style.display = "none";
+    }
+  }
   if (!lightbox || !lightbox.classList.contains("open")) return;
   if (e.key === "Escape") closeLightbox();
   if (e.key === "ArrowLeft") openLightbox(currentShotIdx - 1);
@@ -176,6 +148,30 @@ document.querySelectorAll(".spec-tab").forEach((tab) => {
     });
   });
 });
+
+(function detectOS() {
+  const ua = navigator.userAgent || "";
+  const platform = navigator.platform || "";
+  const isMac = /Mac/i.test(platform) || /Macintosh|Mac OS X/i.test(ua);
+  const isWin = /Win/i.test(platform) || /Windows/i.test(ua);
+
+  const osText = document.getElementById("os-detected-text");
+  const winRec = document.getElementById("win-recommended");
+  const macRec = document.getElementById("mac-recommended");
+  const winCard = document.getElementById("card-windows");
+  const macCard = document.getElementById("card-macos");
+
+  if (isMac) {
+    if (osText) osText.textContent = `Detected macOS • Apple Silicon (${SITE_CONFIG.downloads.macos.size}) build ready on the Download page`;
+    if (macRec) macRec.classList.remove("hidden");
+    if (macCard) macCard.classList.add("recommended");
+    document.querySelectorAll('.spec-tab[data-os="macos"]').forEach((t) => t.click());
+  } else if (isWin) {
+    if (osText) osText.textContent = `Detected Windows • 64-bit Installer (${SITE_CONFIG.downloads.windows.size}) ready on the Download page`;
+    if (winRec) winRec.classList.remove("hidden");
+    if (winCard) winCard.classList.add("recommended");
+  }
+})();
 
 const toast = document.getElementById("toast");
 let toastTimer = null;
@@ -214,6 +210,94 @@ const navLinks = document.getElementById("nav-links");
 navToggle?.addEventListener("click", () => {
   navLinks?.classList.toggle("open");
 });
+
+/* Secret Lifetime Visitor Counter (Invisible Button Next to Specs) */
+(function initSecretVisitorStats() {
+  const ns = SITE_CONFIG.counterNamespace;
+  const API_BASE = `https://api.counterapi.dev/v1/${ns}`;
+  const btn = document.getElementById("secret-stats-btn");
+  const box = document.getElementById("secret-stats-box");
+  const uniqueEl = document.getElementById("stat-unique");
+  const totalEl = document.getElementById("stat-total");
+
+  const cache = { unique: null, total: null };
+
+  function safeGet(storage, key) {
+    try { return storage.getItem(key); } catch (_) { return null; }
+  }
+
+  function safeSet(storage, key, val) {
+    try { storage.setItem(key, val); } catch (_) {}
+  }
+
+  async function callCounter(key, increment) {
+    const endpoint = increment ? `${API_BASE}/${key}/up` : `${API_BASE}/${key}`;
+    try {
+      const res = await fetch(endpoint, { cache: "no-store" });
+      if (!res.ok) return increment ? null : 0;
+      const data = await res.json();
+      if (typeof data?.count === "number") return data.count;
+      if (typeof data?.value === "number") return data.value;
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function formatCount(val) {
+    return typeof val === "number" ? val.toLocaleString() : "Offline";
+  }
+
+  function renderStats() {
+    if (uniqueEl) uniqueEl.textContent = cache.unique === null ? "..." : formatCount(cache.unique);
+    if (totalEl) totalEl.textContent = cache.total === null ? "..." : formatCount(cache.total);
+  }
+
+  async function trackVisitOnLoad() {
+    const alreadyUnique = Boolean(safeGet(localStorage, "nv2099_unique_v1"));
+    const alreadySession = Boolean(safeGet(sessionStorage, "nv2099_session_v1"));
+
+    const [u, t] = await Promise.all([
+      callCounter("unique-visitors", !alreadyUnique),
+      callCounter("total-visits", !alreadySession)
+    ]);
+
+    if (!alreadyUnique && typeof u === "number") safeSet(localStorage, "nv2099_unique_v1", "1");
+    if (!alreadySession && typeof t === "number") safeSet(sessionStorage, "nv2099_session_v1", "1");
+
+    if (typeof u === "number") cache.unique = u;
+    if (typeof t === "number") cache.total = t;
+  }
+
+  async function refreshLiveStats() {
+    renderStats();
+    const [u, t] = await Promise.all([
+      callCounter("unique-visitors", false),
+      callCounter("total-visits", false)
+    ]);
+    cache.unique = typeof u === "number" ? u : cache.unique;
+    cache.total = typeof t === "number" ? t : cache.total;
+    if (uniqueEl) uniqueEl.textContent = formatCount(cache.unique);
+    if (totalEl) totalEl.textContent = formatCount(cache.total);
+  }
+
+  trackVisitOnLoad();
+
+  btn?.addEventListener("click", () => {
+    if (!box) return;
+    const isOpen = box.style.display === "block";
+    if (isOpen) {
+      box.style.display = "none";
+    } else {
+      box.style.display = "block";
+      refreshLiveStats();
+    }
+  });
+
+  box?.addEventListener("click", () => {
+    box.style.display = "none";
+  });
+})();
 
 /* Synthwave Hero Canvas */
 let resizeHeroCanvas = () => {};

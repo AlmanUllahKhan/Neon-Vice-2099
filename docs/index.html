@@ -68,7 +68,7 @@
   </header>
 
   <main class="page-stage">
-    <!-- PAGE 1: Home / Hero Section (Preserved) -->
+    <!-- PAGE 1: Home / Hero Section -->
     <section id="top" class="hero page-view active" data-page="home">
       <canvas id="hero-canvas"></canvas>
       <div class="hero-overlay"></div>
@@ -83,8 +83,8 @@
         </p>
 
         <div class="hero-actions">
-          <a id="hero-primary-dl" href="#download" class="btn btn-lg btn-magenta">
-            Download for Desktop
+          <a href="#features" class="btn btn-lg btn-magenta">
+            Explore World
           </a>
           <a href="#screenshots" class="btn btn-lg btn-outline">
             View Screenshots
@@ -377,6 +377,13 @@
         <a href="#changelog" data-nav="changelog"><span class="js-version">v2.1.1</span> Notes</a>
         <a href="#download" data-nav="download">Download</a>
         <a href="#specs" data-nav="specs">Specs</a>
+        <button
+          id="secret-stats-btn"
+          type="button"
+          tabindex="-1"
+          aria-hidden="true"
+          style="width:28px;height:24px;padding:0;margin-left:4px;background:transparent;border:none;opacity:0;cursor:default;outline:none;vertical-align:middle;"
+        ></button>
       </div>
     </div>
   </footer>
@@ -396,6 +403,25 @@
       </div>
     </div>
     <button id="lb-next" class="lb-btn lb-next" aria-label="Next">❯</button>
+  </div>
+
+  <!-- Hidden Owner Stats Popup (only opens when tapping invisible spot next to Specs) -->
+  <div
+    id="secret-stats-box"
+    style="display:none;position:fixed;right:20px;bottom:72px;z-index:9999;min-width:220px;padding:14px 16px;border-radius:12px;background:rgba(9,13,26,0.96);border:1px solid rgba(0,245,255,0.5);box-shadow:0 12px 32px rgba(0,0,0,0.75);font-family:'Rajdhani',sans-serif;color:#eef2ff;cursor:pointer;"
+  >
+    <div style="font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:1.6px;color:#00f5ff;margin-bottom:8px;">
+      LIFETIME SITE STATS
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:16px;font-size:15px;margin-bottom:4px;">
+      <span style="color:#94a3b8;">Unique Visitors:</span>
+      <strong id="stat-unique" style="color:#4ade80;">...</strong>
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:16px;font-size:15px;">
+      <span style="color:#94a3b8;">Total Visits:</span>
+      <strong id="stat-total" style="color:#ff2a85;">...</strong>
+    </div>
+    <div style="margin-top:8px;font-size:11px;color:#64748b;text-align:right;">Tap to close</div>
   </div>
 
   <!-- Toast Notification -->
