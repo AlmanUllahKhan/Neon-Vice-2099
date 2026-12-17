@@ -40,6 +40,7 @@ const camera = new THREE.PerspectiveCamera(
   IS_MOBILE ? 1150 : 1750
 );
 
+
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
@@ -578,132 +579,51 @@ function applyCustomPaintToRoot(root, paintHex) {
   return meshCount > 0;
 }
 
+const SPACESHIP_RED_RE = /(brake|stop|reverse|indicator|tail)/i;
+
 function hideSpaceshipRedIndicators(root) {
   if (!root) return;
-  const re = /(brake|stop|reverse|indicator|tail)/i;
   root.traverse((obj) => {
     if (!obj.isMesh) return;
     const n = (obj.name || '').toLowerCase();
+    if (n.includes('flame') || n.includes('exhaust') || n.includes('nitro') || n.includes('boost')) {
+      obj.visible = false;
+      return;
+    }
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     const hasRedBar = mats.some((m) => {
       if (!m) return false;
       const mn = (m.name || '').toLowerCase();
-      if (re.test(n) || re.test(mn)) return true;
+      if (SPACESHIP_RED_RE.test(n) || SPACESHIP_RED_RE.test(mn)) return true;
       return !!(m.color && m.color.r > 0.75 && m.color.g < 0.25 && m.color.b < 0.35);
     });
     if (hasRedBar) obj.visible = false;
   });
 }
 
-// Environment-reactive twin booster cones for the Cyber Volt X spaceship
+// Clean hover & alignment setup for Cyber Volt X (glowing booster cones removed)
 function attachSpaceshipEnvironmentBoosters(veh, opts = {}) {
   if (!veh || !veh.root) return;
   const { yOffset = 0 } = opts;
   veh.isSpaceship = true;
   veh.root.userData._skipCustomPaint = true;
 
-  const boosterGroup = new THREE.Group();
-  boosterGroup.name = 'spaceshipEnvBoosters';
-
-  const makeCone = (xPos, yPos, zPos) => {
-    const geo = new THREE.ConeGeometry(0.46, 2.35, 18, 1, true);
-    geo.rotateX(-Math.PI / 2);
-    geo.translate(0, 0, -1.15);
-    const mat = new THREE.MeshBasicMaterial({
-      color: 0xff6a00,
-      transparent: true,
-      opacity: 0.88,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      toneMapped: false
-    });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(xPos, yPos, zPos);
-    return { mesh, mat };
-  };
-
-  // Spaced wider to match outer GLB jetpack thrusters and lifted slightly into the nozzles
-  const leftBooster = makeCone(-1.18, 0.78, -2.15);
-  const rightBooster = makeCone(1.18, 0.78, -2.15);
-  boosterGroup.add(leftBooster.mesh, rightBooster.mesh);
-  veh.root.add(boosterGroup);
-
-  const neonPalette = [
-    new THREE.Color(0xff2a85),
-    new THREE.Color(0x00f0ff),
-    new THREE.Color(0x4ade80),
-    new THREE.Color(0xa855f7)
-  ];
-  const tmpColorA = new THREE.Color();
-  const tmpColorB = new THREE.Color();
-
   let centeredOnce = false;
-  let animClock = 0;
+  let lastCleanedChildren = -1;
   const origUpdate = veh.update.bind(veh);
   const box = new THREE.Box3();
   const size = new THREE.Vector3();
   const center = new THREE.Vector3();
 
-  function updateBoosterTheme(dt, spd, isBoosting) {
-    animClock += dt;
-    const themeStr = typeof world.getThemeName === 'function' ? (world.getThemeName() || '').toUpperCase() : '';
-    const speedRatio = Math.min(1, Math.abs(spd) / (this.maxSpeed || 120));
-    const thrustFactor = isBoosting ? 1.55 : 0.65 + speedRatio * 0.65;
-
-    if (themeStr.includes('FROST') || themeStr.includes('DAYLIGHT')) {
-      const shimmer = 0.5 + 0.5 * Math.sin(animClock * 14);
-      tmpColorA.setHex(0x38bdf8).lerp(new THREE.Color(0xe0f2fe), shimmer * 0.55);
-      tmpColorB.setHex(0x00f0ff).lerp(new THREE.Color(0x7dd3fc), 1 - shimmer * 0.45);
-      leftBooster.mat.color.copy(tmpColorA);
-      rightBooster.mat.color.copy(tmpColorB);
-      leftBooster.mat.opacity = Math.min(0.96, (0.62 + shimmer * 0.25) * (isBoosting ? 1.15 : 0.9));
-      rightBooster.mat.opacity = Math.min(0.96, (0.62 + (1 - shimmer) * 0.25) * (isBoosting ? 1.15 : 0.9));
-    } else if (themeStr.includes('NEON')) {
-      const pIdx = Math.floor(animClock * 3.2) % neonPalette.length;
-      const nIdx = (pIdx + 1) % neonPalette.length;
-      const oIdx = (pIdx + 2) % neonPalette.length;
-      const frac = (animClock * 3.2) % 1;
-      tmpColorA.copy(neonPalette[pIdx]).lerp(neonPalette[nIdx], frac);
-      tmpColorB.copy(neonPalette[nIdx]).lerp(neonPalette[oIdx], frac);
-      leftBooster.mat.color.copy(tmpColorA);
-      rightBooster.mat.color.copy(tmpColorB);
-      leftBooster.mat.opacity = Math.min(0.96, 0.78 * (isBoosting ? 1.2 : 0.95));
-      rightBooster.mat.opacity = Math.min(0.96, 0.78 * (isBoosting ? 1.2 : 0.95));
-    } else if (themeStr.includes('SATURN') || themeStr.includes('HORIZON')) {
-      const flare = 0.85 + 0.15 * Math.sin(animClock * 18);
-      tmpColorA.setHex(0xffffff).lerp(new THREE.Color(0xf8fafc), flare * 0.5);
-      tmpColorB.setHex(0xf1f5f9).lerp(new THREE.Color(0xffffff), 1 - flare * 0.4);
-      leftBooster.mat.color.copy(tmpColorA);
-      rightBooster.mat.color.copy(tmpColorB);
-      leftBooster.mat.opacity = Math.min(0.98, 0.82 * flare * (isBoosting ? 1.15 : 0.95));
-      rightBooster.mat.opacity = Math.min(0.98, 0.82 * flare * (isBoosting ? 1.15 : 0.95));
-    } else {
-      const flickerA = 0.75 + 0.25 * Math.sin(animClock * 22);
-      const flickerB = 0.75 + 0.25 * Math.cos(animClock * 19 + 1.1);
-      tmpColorA.setHex(0xff3d00).lerp(new THREE.Color(0xffbe0b), flickerA * 0.65);
-      tmpColorB.setHex(0xff5500).lerp(new THREE.Color(0xffd000), flickerB * 0.65);
-      leftBooster.mat.color.copy(tmpColorA);
-      rightBooster.mat.color.copy(tmpColorB);
-      leftBooster.mat.opacity = Math.min(0.96, 0.76 * flickerA * (isBoosting ? 1.2 : 0.95));
-      rightBooster.mat.opacity = Math.min(0.96, 0.76 * flickerB * (isBoosting ? 1.2 : 0.95));
-    }
-
-    const lenA = thrustFactor * (0.85 + 0.25 * Math.sin(animClock * 24));
-    const lenB = thrustFactor * (0.85 + 0.25 * Math.cos(animClock * 21));
-    const radScale = isBoosting ? 1.24 : 1.04;
-
-    leftBooster.mesh.scale.set(radScale, radScale, Math.max(0.45, lenA));
-    rightBooster.mesh.scale.set(radScale, radScale, Math.max(0.45, lenB));
-  }
-
   veh.update = function patchedSpaceshipUpdate(dt, inputKeys, isControlled, ...rest) {
-    hideSpaceshipRedIndicators(this.root);
+    if (this.root.children.length !== lastCleanedChildren) {
+      hideSpaceshipRedIndicators(this.root);
+      lastCleanedChildren = this.root.children.length;
+    }
 
     if (!centeredOnce && this.root.children.length > 0) {
       for (let i = 0; i < this.root.children.length; i++) {
         const ch = this.root.children[i];
-        if (ch === boosterGroup) continue;
         box.setFromObject(ch);
         if (!box.isEmpty()) {
           box.getSize(size);
@@ -713,6 +633,7 @@ function attachSpaceshipEnvironmentBoosters(veh, opts = {}) {
             ch.position.x -= localCenter.x;
             ch.position.z -= localCenter.z;
             ch.position.y += yOffset;
+            hideSpaceshipRedIndicators(this.root);
             centeredOnce = true;
             break;
           }
@@ -721,16 +642,6 @@ function attachSpaceshipEnvironmentBoosters(veh, opts = {}) {
     }
 
     const res = origUpdate(dt, inputKeys, isControlled, ...rest);
-
-    this.root.traverse((obj) => {
-      if (!obj.isMesh || obj === leftBooster.mesh || obj === rightBooster.mesh) return;
-      const n = (obj.name || '').toLowerCase();
-      if (n.includes('flame') || n.includes('exhaust') || n.includes('nitro') || n.includes('boost')) {
-        obj.visible = false;
-      }
-    });
-
-    updateBoosterTheme.call(this, dt || 0.016, this.speed || 0, !!this.isBoosting);
 
     this.root.rotation.x = 0;
     this.root.rotation.z = 0;
@@ -886,7 +797,7 @@ function createGlbRivalMesh({ modelUrl, modelRotationY = 0, modelSize = 6.6, pai
       if (isFlat || n.includes('floor') || n.includes('ground') || n.includes('shadow') || n.includes('plane') || n.includes('base')) {
         child.visible = false; return;
       }
-      child.castShadow = false; child.receiveShadow = !IS_MOBILE;
+      child.castShadow = false; child.receiveShadow = false;
       validMeshes.push(child);
     });
     const box = new THREE.Box3();
@@ -918,6 +829,7 @@ let aiRacers = [];
 let boostPadCooldown = 0;
 const trackTotalLen = world.raceTrackCurve.getLength();
 const upVec = new THREE.Vector3(0, 1, 0);
+const _raceRightVec = new THREE.Vector3();
 
 let planeMissionActive = false;
 let ringsPassed = 0;
@@ -1010,6 +922,22 @@ missionHud.className = 'hud-chip';
 missionHud.style.cssText = 'display:none;border-color:#4ade80;color:#4ade80;font-weight:bold;';
 topRight.appendChild(missionHud);
 
+// Cached DOM setters to eliminate per-frame layout/paint thrashing
+let _lastMissionHudText = '';
+let _lastMissionHudVisible = false;
+function setMissionHudText(text) {
+  if (text !== _lastMissionHudText) {
+    missionHud.textContent = text;
+    _lastMissionHudText = text;
+  }
+}
+function setMissionHudVisible(vis) {
+  if (vis !== _lastMissionHudVisible) {
+    missionHud.style.display = vis ? 'block' : 'none';
+    _lastMissionHudVisible = vis;
+  }
+}
+
 function showLevelUpBanner(titleText, nextText) {
   if (!levelUpBanner) return;
   luTitleEl.textContent = titleText;
@@ -1071,18 +999,32 @@ const deliveryBanner = document.createElement('div');
 deliveryBanner.style.cssText = 'display:none;position:fixed;top:148px;left:50%;transform:translateX(-50%);padding:12px 26px;border-radius:12px;background:rgba(15,23,42,0.92);border:2px solid #4ade80;color:#f8fafc;font:bold 15px/1.4 monospace;text-align:center;box-shadow:0 0 24px rgba(74,222,128,0.45);pointer-events:none;z-index:1001;max-width:90vw;';
 document.body.appendChild(deliveryBanner);
 
+let _lastBannerVisible = false;
+let _lastBannerHtml = '';
+let _lastBannerColor = '';
 function setDeliveryBanner(visible, text = '', borderHex = '#4ade80') {
+  if (visible === _lastBannerVisible && (!visible || (text === _lastBannerHtml && borderHex === _lastBannerColor))) {
+    return;
+  }
+  _lastBannerVisible = visible;
   deliveryBanner.style.display = visible ? 'block' : 'none';
   if (visible) {
-    deliveryBanner.style.borderColor = borderHex;
-    deliveryBanner.style.boxShadow = `0 0 22px ${borderHex}66`;
-    deliveryBanner.innerHTML = text;
+    if (borderHex !== _lastBannerColor) {
+      deliveryBanner.style.borderColor = borderHex;
+      deliveryBanner.style.boxShadow = `0 0 22px ${borderHex}66`;
+      _lastBannerColor = borderHex;
+    }
+    if (text !== _lastBannerHtml) {
+      deliveryBanner.innerHTML = text;
+      _lastBannerHtml = text;
+    }
   }
 }
 
 const countdownEl = document.createElement('div');
 countdownEl.style.cssText = 'display:none;position:fixed;top:40%;left:50%;transform:translate(-50%,-50%);font:900 76px monospace;color:#38bdf8;text-shadow:0 0 28px #f472b6;pointer-events:none;z-index:1002;';
 document.body.appendChild(countdownEl);
+let _lastCountdownText = '';
 
 const missionModal = document.createElement('div');
 missionModal.style.cssText = 'display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:540px;max-width:93vw;max-height:86vh;padding:20px;border-radius:16px;background:linear-gradient(160deg,rgba(10,16,32,0.97),rgba(15,23,42,0.97));border:2px solid #38bdf8;box-shadow:0 0 38px rgba(56,189,248,0.28),0 0 48px rgba(244,114,182,0.14);color:#f8fafc;font:13px/1.45 monospace;z-index:1000;pointer-events:auto;';
@@ -1251,7 +1193,7 @@ function renderMissionModal() {
           planeMissionActive = false;
           world.setPlaneRingsVisible(false);
           if (world.setAirportTaxiTrail) world.setAirportTaxiTrail(false);
-          missionHud.style.display = 'none';
+          setMissionHudVisible(false);
           updateLevelUI();
           showToast('MISSION 3 STOPPED');
           return;
@@ -1551,7 +1493,7 @@ function cheatClearCurrentStage() {
     missionStatus.planeDone = true;
     world.setPlaneRingsVisible(false);
     if (world.setAirportTaxiTrail) world.setAirportTaxiTrail(false);
-    missionHud.style.display = 'none';
+    setMissionHudVisible(false);
     setDeliveryBanner(false);
     addCash(5000);
     showToast('CHEAT: MISSION 3 CLEARED! +$5,000');
@@ -1619,6 +1561,7 @@ function startRaceMission() {
   raceMissionActive = true;
   raceCountdown = 3.2;
   raceCP = 0;
+  _lastCountdownText = '';
 
   world.raceGate.visible = true;
   world.raceGate.position.copy(world.raceCheckpoints[0].pos);
@@ -1650,8 +1593,8 @@ function startRaceMission() {
     aiRacers.push({ mesh, t: 0, lane: cfg.lane, speed: cfg.speed });
   });
 
-  missionHud.style.display = 'block';
-  missionHud.textContent = `POS: 1/4 • CP: 0 / ${world.raceCheckpoints.length}`;
+  setMissionHudVisible(true);
+  setMissionHudText(`POS: 1/4 • CP: 0 / ${world.raceCheckpoints.length}`);
   updateLevelUI();
   audio.playDoorChime();
 }
@@ -1660,10 +1603,11 @@ function stopRaceMission(msg) {
   raceMissionActive = false;
   raceCountdown = 0;
   countdownEl.style.display = 'none';
+  _lastCountdownText = '';
   world.raceGate.visible = false;
   aiRacers.forEach((r) => scene.remove(r.mesh));
   aiRacers = [];
-  if (!planeMissionActive && !deliveryMissionActive && !islandMissionActive) missionHud.style.display = 'none';
+  if (!planeMissionActive && !deliveryMissionActive && !islandMissionActive) setMissionHudVisible(false);
   updateLevelUI();
   if (msg) showToast(msg);
 }
@@ -1683,8 +1627,8 @@ function startPlaneMission(bayIdx = null) {
   if (world.setAirportTaxiTrail) {
     world.setAirportTaxiTrail(true, bayIdx !== null && bayIdx !== undefined ? bayIdx : 3);
   }
-  missionHud.style.display = 'block';
-  missionHud.textContent = 'SKY RINGS: 0 / 10';
+  setMissionHudVisible(true);
+  setMissionHudText('SKY RINGS: 0 / 10');
   updateLevelUI();
 }
 
@@ -1716,8 +1660,8 @@ function startDeliveryMission() {
   camYaw = 0;
 
   world.setDeliveryStageMarker(0, true);
-  missionHud.style.display = 'block';
-  missionHud.textContent = 'CAR 1/3: PARK AT EMERALD LEVEL 1';
+  setMissionHudVisible(true);
+  setMissionHudText('CAR 1/3: PARK AT EMERALD LEVEL 1');
   updateLevelUI();
   audio.playDoorChime();
   showToast('FOLLOW THE GREEN ROAD TRAIL TO EMERALD GRAND PARKING (LEVEL 1)!');
@@ -1733,7 +1677,7 @@ function stopDeliveryMission(msg) {
   relayCarRing.visible = false;
   world.setDeliveryStageMarker(-1);
   setDeliveryBanner(false);
-  if (!raceMissionActive && !planeMissionActive && !islandMissionActive) missionHud.style.display = 'none';
+  if (!raceMissionActive && !planeMissionActive && !islandMissionActive) setMissionHudVisible(false);
   updateLevelUI();
   if (msg) showToast(msg);
 }
@@ -1750,8 +1694,8 @@ function startIslandMission() {
   islandStage = 0;
   islandHoldTimer = 0;
   south.setIslandTarget(0);
-  missionHud.style.display = 'block';
-  missionHud.textContent = `ISLAND 1/5: ${south.islands[0].name}`;
+  setMissionHudVisible(true);
+  setMissionHudText(`ISLAND 1/5: ${south.islands[0].name}`);
   updateLevelUI();
   audio.playDoorChime();
   showToast('MISSION 4 STARTED! STOP AT EACH ISLAND TO DROP PACKAGE!');
@@ -1763,7 +1707,7 @@ function stopIslandMission(msg) {
   islandHoldTimer = 0;
   south.setIslandTarget(-1);
   setDeliveryBanner(false);
-  if (!raceMissionActive && !planeMissionActive && !deliveryMissionActive) missionHud.style.display = 'none';
+  if (!raceMissionActive && !planeMissionActive && !deliveryMissionActive) setMissionHudVisible(false);
   updateLevelUI();
   if (msg) showToast(msg);
 }
@@ -2028,6 +1972,36 @@ const ui = {
 };
 const mctx = ui.minimap.getContext('2d');
 
+let _lastPromptHtml = '';
+let _promptVisible = false;
+function showPrompt(html) {
+  if (html !== _lastPromptHtml) {
+    ui.prompt.innerHTML = html;
+    _lastPromptHtml = html;
+  }
+  if (!_promptVisible) {
+    ui.prompt.classList.remove('hidden');
+    _promptVisible = true;
+  }
+}
+function hidePrompt() {
+  if (_promptVisible) {
+    ui.prompt.classList.add('hidden');
+    _promptVisible = false;
+  }
+}
+
+let _lastModeText = '';
+function setModeBadge(text) {
+  if (text !== _lastModeText) {
+    ui.modeBadge.textContent = text;
+    _lastModeText = text;
+  }
+}
+
+let _lastSpeedText = '';
+let _lastNitroInt = -1;
+
 document.getElementById('btn-start').addEventListener('click', () => {
   audio.init();
   fleet.forEach((car) => audio.preloadBoostSample(car.boostAudioUrl));
@@ -2085,9 +2059,9 @@ function enterFleetVehicle(veh, autoTriggerMission = true) {
   camYaw = activeCar.yaw;
   camPitch = 0.20;
   const modePrefix = activeCar.isAircraft ? 'FLYING' : activeCar.isWatercraft ? 'SAILING' : 'DRIVING';
-  ui.modeBadge.textContent = `${modePrefix}: ${activeCar.name.toUpperCase()}`;
+  setModeBadge(`${modePrefix}: ${activeCar.name.toUpperCase()}`);
   ui.speedo.classList.remove('hidden');
-  ui.prompt.classList.add('hidden');
+  hidePrompt();
 
   if (
     deliveryMissionActive &&
@@ -2144,7 +2118,7 @@ function toggleVehicle() {
       planeMissionActive = false;
       world.setPlaneRingsVisible(false);
       if (world.setAirportTaxiTrail) world.setAirportTaxiTrail(false);
-      missionHud.style.display = 'none';
+      setMissionHudVisible(false);
       setDeliveryBanner(false);
       updateLevelUI();
     }
@@ -2152,7 +2126,7 @@ function toggleVehicle() {
     activeCar = null;
     audio.setInCar(false);
     audio.playDoorChime();
-    ui.modeBadge.textContent = 'ON FOOT';
+    setModeBadge('ON FOOT');
     ui.speedo.classList.add('hidden');
   } else {
     const near = findNearestVehicle();
@@ -2215,10 +2189,7 @@ function drawMinimap(focusPos, focusYaw, nowSec) {
   mctx.arc(w / 2, h / 2, r, 0, Math.PI * 2);
   mctx.clip();
 
-  const oceanGrad = mctx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, r);
-  oceanGrad.addColorStop(0, '#0a2540');
-  oceanGrad.addColorStop(1, '#051526');
-  mctx.fillStyle = oceanGrad;
+  mctx.fillStyle = '#071b30';
   mctx.fillRect(0, 0, w, h);
 
   mctx.translate(w / 2, h / 2);
@@ -2500,8 +2471,6 @@ function drawMinimap(focusPos, focusYaw, nowSec) {
   mctx.arc(0, 0, playerHalo, 0, Math.PI * 2);
   mctx.stroke();
 
-  mctx.shadowColor = '#00f0ff';
-  mctx.shadowBlur = 12;
   mctx.fillStyle = '#00f0ff';
   mctx.strokeStyle = '#ffffff';
   mctx.lineWidth = 1.6;
@@ -2527,8 +2496,8 @@ function drawMinimap(focusPos, focusYaw, nowSec) {
 function shouldUpdateVehicle(c) {
   if (c === activeCar || c.needsGroundSnap) return true;
   if (!c.root.visible) return false;
-  if (c.isAircraft || c.isWatercraft) return true;
-  if (Math.abs(c.speed) > 0.05) return true;
+  if (Math.abs(c.speed || 0) > 0.05) return true;
+  if (c.isAircraft && c.root.position.y > (c.homeRoofY || 0) + 0.5) return true;
   if (c.isTank && (c.projectiles.length || c.explosions.length || c.fires.length)) return true;
   return false;
 }
@@ -2550,14 +2519,20 @@ function snapVehicleToSurface(c, yBefore, dt) {
       const sideSlope = -Math.sin(c.yaw) * info.slopeZ;
       const targetPitch = -Math.atan(fwdSlope);
       const targetRoll = Math.atan(sideSlope);
-      c.root.rotation.x = THREE.MathUtils.lerp(c.root.rotation.x, targetPitch, Math.min(1, dt * 11));
-      c.root.rotation.z = THREE.MathUtils.lerp(c.root.rotation.z, targetRoll, Math.min(1, dt * 11));
+      const tiltAlpha = 1 - Math.exp(-11 * dt);
+      c.root.rotation.x = THREE.MathUtils.lerp(c.root.rotation.x, targetPitch, tiltAlpha);
+      c.root.rotation.z = THREE.MathUtils.lerp(c.root.rotation.z, targetRoll, tiltAlpha);
     }
   } else if (c.root.position.y < surfY) {
     c.root.position.y = surfY;
     if (c.vy < 0) c.vy = 0;
   }
 }
+
+const TARGET_FPS = 60;
+const FRAME_INTERVAL = 1000 / TARGET_FPS;
+let lastFrameRender = performance.now();
+let smoothDt = 1 / 60;
 
 let frameCount = 0;
 let lastTime = performance.now();
@@ -2567,15 +2542,30 @@ let lastTrackedMission = 0;
 let trackedBannerTimer = 0;
 
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) lastTime = performance.now();
+  if (!document.hidden) {
+    const t = performance.now();
+    lastTime = t;
+    lastFrameRender = t;
+  }
 });
 
 function animate(now) {
   requestAnimationFrame(animate);
-  if (document.hidden) return;
+  if (document.hidden) {
+    lastTime = now;
+    lastFrameRender = now;
+    return;
+  }
 
-  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  // Steady 60 FPS frame-pacing lock (stops 120-200 FPS stutter on 60Hz screens)
+  const elapsed = now - lastFrameRender;
+  if (elapsed < FRAME_INTERVAL - 1.5) return;
+  lastFrameRender = now - (elapsed % FRAME_INTERVAL);
+
+  const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
   lastTime = now;
+  smoothDt = smoothDt * 0.75 + rawDt * 0.25;
+  const dt = smoothDt;
 
   if (started) {
     if (boostPadCooldown > 0) boostPadCooldown -= dt;
@@ -2623,8 +2613,8 @@ function animate(now) {
     south.updateSouth(dt);
 
     if (frameCount % 6 === 0) {
-      const carCullSq = IS_MOBILE ? 175 * 175 : 230 * 230;
-      const airCullSq = IS_MOBILE ? 240 * 240 : 320 * 320;
+      const carCullSq = IS_MOBILE ? 165 * 165 : 210 * 210;
+      const airCullSq = IS_MOBILE ? 220 * 220 : 300 * 300;
       for (let i = 0; i < fleet.length; i++) {
         const c = fleet[i];
         if (c === activeCar) {
@@ -2672,14 +2662,15 @@ function animate(now) {
     if (raceMissionActive) {
       if (raceCountdown > 0) {
         raceCountdown -= dt;
-        countdownEl.style.display = 'block';
-        if (raceCountdown > 2) countdownEl.textContent = '3';
-        else if (raceCountdown > 1) countdownEl.textContent = '2';
-        else if (raceCountdown > 0) countdownEl.textContent = '1';
-        else {
-          countdownEl.textContent = 'GO!';
-          audio.playHorn();
-          setTimeout(() => { countdownEl.style.display = 'none'; }, 900);
+        if (countdownEl.style.display !== 'block') countdownEl.style.display = 'block';
+        const cdText = raceCountdown > 2 ? '3' : raceCountdown > 1 ? '2' : raceCountdown > 0 ? '1' : 'GO!';
+        if (cdText !== _lastCountdownText) {
+          countdownEl.textContent = cdText;
+          _lastCountdownText = cdText;
+          if (cdText === 'GO!') {
+            audio.playHorn();
+            setTimeout(() => { countdownEl.style.display = 'none'; }, 900);
+          }
         }
       } else {
         for (const r of aiRacers) {
@@ -2690,13 +2681,13 @@ function animate(now) {
           }
           const pt = world.raceTrackCurve.getPointAt(r.t);
           const tan = world.raceTrackCurve.getTangentAt(r.t).normalize();
-          const right = new THREE.Vector3().crossVectors(tan, upVec).normalize();
-          r.mesh.position.copy(pt).addScaledVector(right, r.lane);
+          _raceRightVec.crossVectors(tan, upVec).normalize();
+          r.mesh.position.copy(pt).addScaledVector(_raceRightVec, r.lane);
           r.mesh.position.y = 0.09;
           r.mesh.rotation.y = Math.atan2(tan.x, tan.z);
         }
         if (raceMissionActive && frameCount % 10 === 0) {
-          missionHud.textContent = `POS: ${getLiveRaceRank()}/4 • CP: ${raceCP} / ${world.raceCheckpoints.length}`;
+          setMissionHudText(`POS: ${getLiveRaceRank()}/4 • CP: ${raceCP} / ${world.raceCheckpoints.length}`);
         }
       }
     }
@@ -2742,8 +2733,17 @@ function animate(now) {
       if (activeCar) {
         const speedNorm = Math.min(1, Math.abs(activeCar.speed) / activeCar.maxSpeed);
         audio.updateVehicleAudio(true, speedNorm, activeCar.isBoosting, activeCar.driftIntensity, activeCar.soundProfile, activeCar.boostAudioUrl);
-        ui.speedNum.textContent = activeCar.getSpeedKMH();
-        ui.nitroFill.style.width = `${activeCar.nitro}%`;
+
+        const spdStr = String(activeCar.getSpeedKMH());
+        if (spdStr !== _lastSpeedText) {
+          ui.speedNum.textContent = spdStr;
+          _lastSpeedText = spdStr;
+        }
+        const nitroInt = Math.round(activeCar.nitro);
+        if (nitroInt !== _lastNitroInt) {
+          ui.nitroFill.style.width = `${nitroInt}%`;
+          _lastNitroInt = nitroInt;
+        }
 
         if (activeCar.isAircraft && activeCar.type === 'plane') {
           if (activeCar.root.position.y > 6.0) {
@@ -2768,13 +2768,11 @@ function animate(now) {
         }
 
         if (!raceMissionActive && !activeCar.isAircraft && !activeCar.isTank && !activeCar.isWatercraft && isInZone(activeCar.root.position, raceTrackZone)) {
-          ui.prompt.innerHTML = 'VICE GRAND PRIX — Press <b>[E]</b> to Start Race';
-          ui.prompt.classList.remove('hidden');
+          showPrompt('VICE GRAND PRIX — Press <b>[E]</b> to Start Race');
         } else if (!deliveryMissionActive && !activeCar.isAircraft && !activeCar.isTank && !activeCar.isWatercraft && isInZone(activeCar.root.position, world.northCargoZone)) {
-          ui.prompt.innerHTML = 'NORTH AUTO DEPOT — Press <b>[E]</b> to Start Mission 1 (3-Car Delivery)';
-          ui.prompt.classList.remove('hidden');
+          showPrompt('NORTH AUTO DEPOT — Press <b>[E]</b> to Start Mission 1 (3-Car Delivery)');
         } else {
-          ui.prompt.classList.add('hidden');
+          hidePrompt();
         }
 
         if (raceMissionActive && raceCountdown <= 0) {
@@ -2791,7 +2789,7 @@ function animate(now) {
               const next = world.raceCheckpoints[raceCP];
               world.raceGate.position.copy(next.pos);
               world.raceGate.rotation.y = next.yaw;
-              missionHud.textContent = `POS: ${getLiveRaceRank()}/4 • CP: ${raceCP} / ${world.raceCheckpoints.length}`;
+              setMissionHudText(`POS: ${getLiveRaceRank()}/4 • CP: ${raceCP} / ${world.raceCheckpoints.length}`);
               updateLevelUI();
             }
           }
@@ -2806,7 +2804,7 @@ function animate(now) {
               ring.mat.opacity = 0.25;
               ringsPassed++;
               audio.playDoorChime();
-              missionHud.textContent = `SKY RINGS: ${ringsPassed} / 10`;
+              setMissionHudText(`SKY RINGS: ${ringsPassed} / 10`);
               updateLevelUI();
 
               if (ringsPassed >= world.planeRings.length) {
@@ -2817,7 +2815,7 @@ function animate(now) {
                 checkLevelProgression();
                 setTimeout(() => {
                   world.setPlaneRingsVisible(false);
-                  missionHud.style.display = 'none';
+                  setMissionHudVisible(false);
                 }, 2000);
               } else {
                 showToast(`SKY RING ${ringsPassed} / 10 CLEARED!`);
@@ -2829,7 +2827,7 @@ function animate(now) {
         if (deliveryMissionActive && !activeCar.isAircraft && !activeCar.isTank && !activeCar.isWatercraft) {
           if (deliveryPhase === 'pickup') {
             const destName = deliveryStage === 1 ? 'GRAND HQ VIP BAY (LEVEL 1)' : 'MAGENTA VIP TOWER (LEVEL 3)';
-            missionHud.textContent = `TAKE A CAR -> ${destName}`;
+            setMissionHudText(`TAKE A CAR -> ${destName}`);
             const pickupHint = deliveryStage === 2
               ? `<span style="color:#38bdf8;">NEW SUPERCAR SPAWNED IN HQ COURTYARD!</span><br><span style="font-size:12px;color:#cbd5e1;">Enter the highlighted car [F] & follow the green trail to <b>${destName}</b></span>`
               : `<span style="color:#4ade80;">ENTER ANY PARKED CAR [F] FROM THIS GARAGE</span><br><span style="font-size:12px;color:#cbd5e1;">Follow the green trail to <b>${destName}</b></span>`;
@@ -2843,7 +2841,7 @@ function animate(now) {
               if (Math.abs(activeCar.speed) < 3.5) {
                 parkHoldTimer += dt;
                 const pct = Math.min(100, Math.round(parkHoldTimer * 100));
-                missionHud.textContent = `PARKING CAR ${deliveryStage + 1}/3: ${pct}%`;
+                setMissionHudText(`PARKING CAR ${deliveryStage + 1}/3: ${pct}%`);
                 setDeliveryBanner(true, `HOLD STILL — PARKING THE CAR... <span style="color:#4ade80;">${pct}%</span>`, '#4ade80');
                 if (parkHoldTimer >= 1.0) {
                   parkHoldTimer = 0;
@@ -2875,13 +2873,13 @@ function animate(now) {
                 }
               } else {
                 parkHoldTimer = 0;
-                missionHud.textContent = `STOP TO PARK CAR ${deliveryStage + 1}/3!`;
+                setMissionHudText(`STOP TO PARK CAR ${deliveryStage + 1}/3!`);
                 setDeliveryBanner(true, '<span style="color:#4ade80;">STOP INSIDE THE GREEN BAY TO PARK THE CAR!</span>', '#4ade80');
               }
             } else {
               parkHoldTimer = 0;
               const floorHint = !onRightFloor ? ' (CLIMB WEST RAMP!)' : '';
-              missionHud.textContent = `CAR ${deliveryStage + 1}/3 • ${stageObj.name}`;
+              setMissionHudText(`CAR ${deliveryStage + 1}/3 • ${stageObj.name}`);
               if (distToSlot < 64) {
                 setDeliveryBanner(true, `DRIVE INTO GREEN HIGHLIGHTED BAY & <span style="color:#4ade80;">PARK THE CAR</span>${floorHint}`, '#4ade80');
               } else if (trackedBannerTimer <= 0) {
@@ -2903,20 +2901,20 @@ function animate(now) {
 
       const nowInWaterXZ = south.isWaterAt(player.root.position.x, player.root.position.z);
       if (player.isJetpackAirborne) {
-        ui.modeBadge.textContent = 'JETPACK';
+        setModeBadge('JETPACK');
       } else if (nowInWaterXZ && (keys.Space || player.root.position.y > -0.25)) {
         const dryPos = findNearestDryGroundPos(player.root.position);
         player.root.position.copy(dryPos);
         player.vy = 0;
-        ui.modeBadge.textContent = 'ON FOOT';
+        setModeBadge('ON FOOT');
       } else if (nowInWaterXZ && player.root.position.y <= 0.15) {
         player.root.position.y = -0.88;
         player.vy = 0;
-        ui.modeBadge.textContent = 'IN WATER';
-      } else if (!nowInWaterXZ && ui.modeBadge.textContent === 'IN WATER') {
-        ui.modeBadge.textContent = 'ON FOOT';
-      } else if (ui.modeBadge.textContent === 'JETPACK') {
-        ui.modeBadge.textContent = 'ON FOOT';
+        setModeBadge('IN WATER');
+      } else if (!nowInWaterXZ && _lastModeText === 'IN WATER') {
+        setModeBadge('ON FOOT');
+      } else if (_lastModeText === 'JETPACK') {
+        setModeBadge('ON FOOT');
       }
 
       for (const c of fleet) {
@@ -2938,47 +2936,42 @@ function animate(now) {
 
       if (deliveryMissionActive && deliveryPhase === 'pickup') {
         const destName = deliveryStage === 1 ? 'GRAND HQ VIP BAY (LEVEL 1)' : 'MAGENTA VIP TOWER (LEVEL 3)';
-        missionHud.textContent = `TAKE A CAR -> ${destName}`;
+        setMissionHudText(`TAKE A CAR -> ${destName}`);
         const pickupHint = deliveryStage === 2
           ? `<span style="color:#38bdf8;">NEW SUPERCAR SPAWNED IN HQ COURTYARD!</span><br><span style="font-size:12px;color:#cbd5e1;">Enter the highlighted car [F] & follow the green trail to <b>${destName}</b></span>`
           : `<span style="color:#4ade80;">ENTER ANY PARKED CAR [F] FROM THIS GARAGE</span><br><span style="font-size:12px;color:#cbd5e1;">Follow the green trail to <b>${destName}</b></span>`;
         setDeliveryBanner(true, pickupHint, deliveryStage === 2 ? '#38bdf8' : '#4ade80');
       }
 
-      const nearGarage = player.root.position.distanceTo(world.garagePos) < 11;
-      const inCargo = !deliveryMissionActive && isInZone(player.root.position, world.northCargoZone);
-      const near = findNearestVehicle();
-      let nearHeliElev = null;
-      if (world.rooftopHelipads) {
-        for (const hp of world.rooftopHelipads) {
-          if (player.root.position.distanceTo(hp.elevPos) < 5.5) { nearHeliElev = hp; break; }
+      if (frameCount % 3 === 0) {
+        const nearGarage = player.root.position.distanceTo(world.garagePos) < 11;
+        const inCargo = !deliveryMissionActive && isInZone(player.root.position, world.northCargoZone);
+        const near = findNearestVehicle();
+        let nearHeliElev = null;
+        if (world.rooftopHelipads) {
+          for (const hp of world.rooftopHelipads) {
+            if (player.root.position.distanceTo(hp.elevPos) < 5.5) { nearHeliElev = hp; break; }
+          }
         }
-      }
 
-      if (nowInWaterXZ) {
-        ui.prompt.innerHTML = 'IN WATER — Press <b>[SPACE]</b> or <b>[E]</b> to Climb onto Ground';
-        ui.prompt.classList.remove('hidden');
-      } else if (nearGarage) {
-        ui.prompt.innerHTML = 'Press <b>[B]</b> to Open HQ Car Dealership';
-        ui.prompt.classList.remove('hidden');
-      } else if (nearHeliElev) {
-        ui.prompt.innerHTML = `Press <b>[E]</b> for ${nearHeliElev.name} Elevator`;
-        ui.prompt.classList.remove('hidden');
-      } else if (inCargo && near) {
-        ui.prompt.innerHTML = `Press <b>[F]</b> to Enter ${near.name} • Press <b>[E]</b> to Start Mission 1`;
-        ui.prompt.classList.remove('hidden');
-      } else if (inCargo) {
-        ui.prompt.innerHTML = 'NORTH AUTO DEPOT — Press <b>[E]</b> to Start Mission 1 (3-Car Delivery)';
-        ui.prompt.classList.remove('hidden');
-      } else if (!raceMissionActive && isInZone(player.root.position, raceTrackZone) && !near) {
-        ui.prompt.innerHTML = 'VICE GRAND PRIX — Pick a car from the <b>Paddock Garage [F]</b> to Race!';
-        ui.prompt.classList.remove('hidden');
-      } else if (near) {
-        const action = (near.type === 'traffic' || near.type === 'parked') ? 'Steal' : near.target.isWatercraft ? 'Board' : 'Enter';
-        ui.prompt.innerHTML = `Press <b>[F]</b> to ${action} ${near.name}`;
-        ui.prompt.classList.remove('hidden');
-      } else {
-        ui.prompt.classList.add('hidden');
+        if (nowInWaterXZ) {
+          showPrompt('IN WATER — Press <b>[SPACE]</b> or <b>[E]</b> to Climb onto Ground');
+        } else if (nearGarage) {
+          showPrompt('Press <b>[B]</b> to Open HQ Car Dealership');
+        } else if (nearHeliElev) {
+          showPrompt(`Press <b>[E]</b> for ${nearHeliElev.name} Elevator`);
+        } else if (inCargo && near) {
+          showPrompt(`Press <b>[F]</b> to Enter ${near.name} • Press <b>[E]</b> to Start Mission 1`);
+        } else if (inCargo) {
+          showPrompt('NORTH AUTO DEPOT — Press <b>[E]</b> to Start Mission 1 (3-Car Delivery)');
+        } else if (!raceMissionActive && isInZone(player.root.position, raceTrackZone) && !near) {
+          showPrompt('VICE GRAND PRIX — Pick a car from the <b>Paddock Garage [F]</b> to Race!');
+        } else if (near) {
+          const action = (near.type === 'traffic' || near.type === 'parked') ? 'Steal' : near.target.isWatercraft ? 'Board' : 'Enter';
+          showPrompt(`Press <b>[F]</b> to ${action} ${near.name}`);
+        } else {
+          hidePrompt();
+        }
       }
     }
 
@@ -2993,11 +2986,11 @@ function animate(now) {
       if (distDock < triggerR || distCenter < targetIsl.radius + 16) {
         if (isStopped) {
           islandHoldTimer += dt;
-          const left = Math.max(0, 5.0 - islandHoldTimer);
-          missionHud.textContent = `DROPPING AT ${targetIsl.name}: ${left.toFixed(1)}s`;
+          const left = Math.max(0, 5.0 - islandHoldTimer).toFixed(1);
+          setMissionHudText(`DROPPING AT ${targetIsl.name}: ${left}s`);
           setDeliveryBanner(
             true,
-            `STOPPED AT <b>${targetIsl.name}</b> — DROPPING PACKAGE IN <span style="color:#4ade80;">${left.toFixed(1)}s</span>`,
+            `STOPPED AT <b>${targetIsl.name}</b> — DROPPING PACKAGE IN <span style="color:#4ade80;">${left}s</span>`,
             '#4ade80'
           );
           if (islandHoldTimer >= 5.0) {
@@ -3012,14 +3005,14 @@ function animate(now) {
               updateLevelUI();
             } else {
               south.setIslandTarget(islandStage);
-              missionHud.textContent = `ISLAND ${islandStage + 1}/5: ${south.islands[islandStage].name}`;
+              setMissionHudText(`ISLAND ${islandStage + 1}/5: ${south.islands[islandStage].name}`);
               updateLevelUI();
               showToast(`PACKAGE DELIVERED! NEXT: ${south.islands[islandStage].name}`);
             }
           }
         } else {
           islandHoldTimer = 0;
-          missionHud.textContent = `STOP AT ${targetIsl.name} TO DROP PACKAGE!`;
+          setMissionHudText(`STOP AT ${targetIsl.name} TO DROP PACKAGE!`);
           setDeliveryBanner(
             true,
             `<span style="color:#facc15;">STOP IN THIS LOCATION TO DROP THE PACKAGE!</span><br><span style="font-size:12px;color:#cbd5e1;">Hold still inside the glowing zone for 5 seconds</span>`,
@@ -3028,7 +3021,7 @@ function animate(now) {
         }
       } else {
         islandHoldTimer = 0;
-        missionHud.textContent = `ISLAND ${islandStage + 1}/5: ${targetIsl.name}`;
+        setMissionHudText(`ISLAND ${islandStage + 1}/5: ${targetIsl.name}`);
         if (distDock < 180) {
           setDeliveryBanner(
             true,
@@ -3047,10 +3040,10 @@ function animate(now) {
     if (++frameCount % 6 === 0 && !isAnyModalOpen()) drawMinimap(focusPos, focusYaw, now * 0.001);
 
     if (activeCar && mouseIdleTimer > 1.2) {
-      camPitch = THREE.MathUtils.lerp(camPitch, 0.20, Math.min(1, dt * 3));
+      camPitch = THREE.MathUtils.lerp(camPitch, 0.20, 1 - Math.exp(-3 * dt));
       if (Math.abs(activeCar.speed) > 1.5) {
         const diff = ((activeCar.yaw - camYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-        camYaw += diff * Math.min(1, dt * 3.5);
+        camYaw += diff * (1 - Math.exp(-3.5 * dt));
       }
     }
 
@@ -3074,7 +3067,7 @@ function animate(now) {
               : isUnderCeiling ? 8.2
                 : activeCar.isBoosting ? 11.4 : 10.0)
       : (jetpackFlying ? 7.4 : 5.4);
-    currentCamDist = THREE.MathUtils.lerp(currentCamDist, targetDist, Math.min(1, dt * 5));
+    currentCamDist = THREE.MathUtils.lerp(currentCamDist, targetDist, 1 - Math.exp(-5 * dt));
 
     const pivotHeight = activeCar
       ? (activeCar.isWatercraft && activeCar.type === 'ship' ? 10.0
@@ -3088,9 +3081,9 @@ function animate(now) {
       smoothCamPivot.copy(camPivot);
       camPivotInitialized = true;
     } else if (jetpackFlying) {
-      smoothCamPivot.lerp(camPivot, Math.min(1, dt * 11));
+      smoothCamPivot.lerp(camPivot, 1 - Math.exp(-11 * dt));
     } else {
-      smoothCamPivot.lerp(camPivot, Math.min(1, dt * 16));
+      smoothCamPivot.lerp(camPivot, 1 - Math.exp(-16 * dt));
     }
 
     const floorY = activeCar && !activeCar.isAircraft && !activeCar.isWatercraft ? focusPos.y : 0;
@@ -3113,7 +3106,7 @@ function animate(now) {
     if (jetpackFlying) {
       camera.position.copy(camTargetPos);
     } else {
-      camera.position.lerp(camTargetPos, Math.min(1, dt * 12));
+      camera.position.lerp(camTargetPos, 1 - Math.exp(-12 * dt));
     }
 
     camLookAt.set(
@@ -3124,8 +3117,10 @@ function animate(now) {
     camera.lookAt(camLookAt);
 
     const targetFov = activeCar && activeCar.isBoosting ? 76 : activeCar ? 62 : (jetpackFlying ? 61 : 58);
-    camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, dt * 5);
-    camera.updateProjectionMatrix();
+    if (Math.abs(camera.fov - targetFov) > 0.02) {
+      camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-5 * dt));
+      camera.updateProjectionMatrix();
+    }
   }
 
   renderer.render(scene, camera);
