@@ -2,20 +2,30 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Neon Vice 2099</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEON VICE 2099 — Launching</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
     html, body {
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #04060c;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(56, 189, 248, 0.22), transparent 55%),
+        radial-gradient(circle at 50% 60%, rgba(244, 114, 182, 0.16), transparent 60%),
+        #04060c;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       color: #f8fafc;
       user-select: none;
+      -webkit-app-region: drag;
     }
 
-    .stage {
+    .splash-wrap {
       position: relative;
       width: 100%;
       height: 100%;
@@ -23,162 +33,126 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background:
-        radial-gradient(circle at 50% 42%, rgba(56, 189, 248, 0.22), transparent 55%),
-        radial-gradient(circle at 50% 60%, rgba(244, 114, 182, 0.16), transparent 60%),
-        #04060c;
-      border: 2px solid rgba(56, 189, 248, 0.45);
-      border-radius: 18px;
+      padding: 20px;
+      border-radius: 16px;
+      border: 1px solid rgba(56, 189, 248, 0.28);
       overflow: hidden;
     }
 
-    /* Animated cyber perspective grid */
-    .grid {
+    .sp-grid {
       position: absolute;
       inset: 0;
       background-image:
         linear-gradient(rgba(56, 189, 248, 0.12) 1px, transparent 1px),
         linear-gradient(90deg, rgba(244, 114, 182, 0.10) 1px, transparent 1px);
       background-size: 36px 36px;
-      transform: perspective(360px) rotateX(62deg) translateY(110px);
+      transform: perspective(360px) rotateX(62deg) translateY(90px);
       transform-origin: center bottom;
-      animation: gridMove 2.2s linear infinite;
+      animation: spGridMove 2.2s linear infinite;
       opacity: 0.7;
+      pointer-events: none;
     }
 
-    @keyframes gridMove {
+    @keyframes spGridMove {
       from { background-position: 0 0; }
       to { background-position: 0 72px; }
     }
 
-    /* Subtle CRT scanline sweep */
-    .scanline {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(
-        to bottom,
-        transparent 0%,
-        rgba(0, 240, 255, 0.08) 50%,
-        transparent 100%
-      );
-      height: 28%;
-      animation: scan 2.4s ease-in-out infinite;
-      pointer-events: none;
-    }
-
-    @keyframes scan {
-      0% { transform: translateY(-100%); }
-      100% { transform: translateY(420%); }
-    }
-
-    /* Spinning neon eclipse aura behind logo */
-    .logo-wrap {
+    .sp-logo-wrap {
       position: relative;
       z-index: 2;
-      width: 210px;
-      height: 210px;
+      width: 148px;
+      height: 148px;
       display: flex;
       align-items: center;
       justify-content: center;
-      animation: popIn 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: spPopIn 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
-    .ring {
+    .sp-ring {
       position: absolute;
-      inset: -10px;
-      border-radius: 30px;
+      inset: -8px;
+      border-radius: 26px;
       background: conic-gradient(from 0deg, #00f0ff, #ff2a85, #facc15, #a855f7, #00f0ff);
-      filter: blur(14px);
+      filter: blur(12px);
       opacity: 0.85;
-      animation: spinGlow 3.2s linear infinite;
+      animation: spSpinGlow 3.2s linear infinite;
     }
 
-    .logo {
+    .sp-logo {
       position: relative;
-      width: 196px;
-      height: 196px;
-      border-radius: 24px;
+      width: 100%;
+      height: 100%;
+      border-radius: 20px;
       object-fit: cover;
       border: 2px solid rgba(255, 255, 255, 0.35);
-      box-shadow: 0 0 36px rgba(0, 240, 255, 0.45);
+      box-shadow: 0 0 32px rgba(0, 240, 255, 0.45);
     }
 
-    @keyframes spinGlow {
+    @keyframes spSpinGlow {
       from { transform: rotate(0deg); }
       to { transform: rotate(360deg); }
     }
 
-    @keyframes popIn {
-      0% { opacity: 0; transform: scale(0.72) translateY(18px); }
+    @keyframes spPopIn {
+      0% { opacity: 0; transform: scale(0.75) translateY(14px); }
       100% { opacity: 1; transform: scale(1) translateY(0); }
     }
 
-    .title {
+    .sp-title {
       position: relative;
       z-index: 2;
-      margin-top: 22px;
-      font-size: 26px;
+      margin-top: 18px;
+      font-size: 24px;
       font-weight: 900;
-      letter-spacing: 5px;
-      background: linear-gradient(90deg, #00f0ff, #f8fafc, #ff2a85);
-      -webkit-background-clip: text;
+      letter-spacing: 4px;
       background: linear-gradient(90deg, #00f0ff, #f8fafc, #ff2a85);
       -webkit-background-clip: text;
       background-clip: text;
       -webkit-text-fill-color: transparent;
-
-      -webkit-text-fill-color: transparent;
-      text-shadow: 0 0 24px rgba(0, 240, 255, 0.35);
-      animation: fadeUp 0.9s ease 0.2s both;
     }
 
-    .subtitle {
+    .sp-subtitle {
       position: relative;
       z-index: 2;
-      margin-top: 6px;
-      font-size: 11px;
-      letter-spacing: 3px;
+      margin-top: 5px;
+      font-size: 10.5px;
+      letter-spacing: 2.4px;
       color: #94a3b8;
-      animation: fadeUp 0.9s ease 0.35s both;
     }
 
-    .bar-track {
+    .sp-bar-track {
       position: relative;
       z-index: 2;
-      width: 300px;
+      width: 260px;
       height: 6px;
-      margin-top: 22px;
+      margin-top: 18px;
       border-radius: 999px;
       background: rgba(148, 163, 184, 0.18);
       overflow: hidden;
       border: 1px solid rgba(56, 189, 248, 0.35);
     }
 
-    .bar-fill {
+    .sp-bar-fill {
       height: 100%;
       width: 0%;
       border-radius: 999px;
       background: linear-gradient(90deg, #00f0ff, #ff2a85, #4ade80);
       box-shadow: 0 0 14px #00f0ff;
-      animation: loadBar 2.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: spLoadBar 2.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
-    @keyframes loadBar {
+    @keyframes spLoadBar {
       0% { width: 0%; }
       45% { width: 58%; }
       80% { width: 88%; }
       100% { width: 100%; }
     }
 
-    @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(10px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    .status {
+    .sp-status {
       position: relative;
       z-index: 2;
-      margin-top: 10px;
+      margin-top: 9px;
       font-size: 10px;
       letter-spacing: 2px;
       color: #38bdf8;
@@ -186,32 +160,33 @@
   </style>
 </head>
 <body>
-  <div class="stage">
-    <div class="grid"></div>
-    <div class="scanline"></div>
-    <div class="logo-wrap">
-      <div class="ring"></div>
-      <img class="logo" src="./assets/icon.png" alt="Neon Vice 2099" />
+  <div class="splash-wrap">
+    <div class="sp-grid"></div>
+    <div class="sp-logo-wrap">
+      <div class="sp-ring"></div>
+      <img class="sp-logo" src="assets/icon.png" alt="Neon Vice 2099" onerror="this.style.display='none'" />
     </div>
-    <div class="title">NEON VICE 2099</div>
-    <div class="subtitle">EDITION v2.0.0 • INITIALIZING ENGINE</div>
-    <div class="bar-track"><div class="bar-fill"></div></div>
-    <div class="status" id="status-text">BOOTING 3D CITY MATRIX...</div>
+    <div class="sp-title">NEON VICE 2099</div>
+    <div class="sp-subtitle">EDITION v2.1.0 • INITIALIZING ENGINE</div>
+    <div class="sp-bar-track"><div class="sp-bar-fill"></div></div>
+    <div class="sp-status" id="sp-status-text">BOOTING 3D CITY MATRIX...</div>
   </div>
 
   <script>
-    const lines = [
-      'BOOTING 3D CITY MATRIX...',
-      'LOADING VEHICLES & AIRCRAFT...',
-      'SYNCING 60 FPS GPU PIPELINE...',
-      'READY FOR LAUNCH'
-    ];
-    const el = document.getElementById('status-text');
-    let i = 0;
-    setInterval(() => {
-      i = Math.min(lines.length - 1, i + 1);
-      el.textContent = lines[i];
-    }, 680);
+    (function () {
+      const statusEl = document.getElementById('sp-status-text');
+      const lines = [
+        'BOOTING 3D CITY MATRIX...',
+        'LOADING VEHICLES & AIRCRAFT...',
+        'SYNCING 60 FPS GPU PIPELINE...',
+        'READY FOR LAUNCH'
+      ];
+      let idx = 0;
+      setInterval(() => {
+        idx = Math.min(lines.length - 1, idx + 1);
+        if (statusEl) statusEl.textContent = lines[idx];
+      }, 520);
+    })();
   </script>
 </body>
 </html>

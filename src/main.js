@@ -19,27 +19,25 @@ rivalLoader.setDRACOLoader(rivalDraco);
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({
   canvas,
-  antialias: !IS_MOBILE,
+  antialias: true,
   logarithmicDepthBuffer: false,
   powerPreference: 'high-performance'
 });
-renderer.setPixelRatio(IS_MOBILE ? Math.min(window.devicePixelRatio, 1.15) : Math.min(window.devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = !IS_MOBILE;
-renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.shadowMap.autoUpdate = false;
-renderer.shadowMap.needsUpdate = true;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.94;
+renderer.toneMappingExposure = 1.12;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(
   60,
   window.innerWidth / window.innerHeight,
   1.6,
-  IS_MOBILE ? 1150 : 1750
+  2000
 );
-
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -65,6 +63,7 @@ const south = buildSouthZone(scene, world);
 // ROOFTOP STANDING SUPPORT FOR ANY BUILDING (JETPACK OR ON FOOT)
 // =========================================================================
 function getBuildingRoofHeightAt(x, z, currentY = 0) {
+  if (currentY < 1.0) return null;
   let bestRoofY = null;
 
   if (world.buildings) {
@@ -2529,8 +2528,6 @@ function snapVehicleToSurface(c, yBefore, dt) {
   }
 }
 
-const TARGET_FPS = 60;
-const FRAME_INTERVAL = 1000 / TARGET_FPS;
 let lastFrameRender = performance.now();
 let smoothDt = 1 / 60;
 
@@ -2557,10 +2554,10 @@ function animate(now) {
     return;
   }
 
-  // Steady 60 FPS frame-pacing lock (stops 120-200 FPS stutter on 60Hz screens)
+  // Never skip frames on 60Hz screens (~16.6ms); only cap 120Hz+ displays cleanly
   const elapsed = now - lastFrameRender;
-  if (elapsed < FRAME_INTERVAL - 1.5) return;
-  lastFrameRender = now - (elapsed % FRAME_INTERVAL);
+  if (elapsed < 11.5) return;
+  lastFrameRender = now;
 
   const rawDt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
   lastTime = now;
@@ -2601,11 +2598,22 @@ function animate(now) {
 
     const focusPos = activeCar ? activeCar.root.position : player.root.position;
 
+        const isFlyingHigh = !!(activeCar && activeCar.isAircraft && focusPos.y > 14);
+
+    // Keep full 60 FPS live shadows on the ground; pace shadow updates cleanly while flying high
+    if (isFlyingHigh) {
+      renderer.shadowMap.autoUpdate = false;
+      if (frameCount % 3 === 0) renderer.shadowMap.needsUpdate = true;
+    } else {
+      renderer.shadowMap.autoUpdate = true;
+    }
+
     if (world.updateZoneLOD && frameCount % 5 === 0) {
+      const showGroundDetails = focusPos.y < 50;
       world.updateZoneLOD(focusPos, {
-        nearOrInCargo: isNearOrInZone(focusPos, world.northCargoZone, 20),
-        nearOrInTrack: isNearOrInZone(focusPos, raceTrackZone, 20),
-        nearOrInAirport: isNearOrInZone(focusPos, airportZone, 20)
+        nearOrInCargo: showGroundDetails && isNearOrInZone(focusPos, world.northCargoZone, 160),
+        nearOrInTrack: showGroundDetails && isNearOrInZone(focusPos, raceTrackZone, 160),
+        nearOrInAirport: showGroundDetails && isNearOrInZone(focusPos, airportZone, 140)
       });
     }
 
@@ -2613,8 +2621,8 @@ function animate(now) {
     south.updateSouth(dt);
 
     if (frameCount % 6 === 0) {
-      const carCullSq = IS_MOBILE ? 165 * 165 : 210 * 210;
-      const airCullSq = IS_MOBILE ? 220 * 220 : 300 * 300;
+      const carCullSq = isFlyingHigh ? 160 * 160 : 280 * 280;
+      const airCullSq = isFlyingHigh ? 210 * 210 : 380 * 380;
       for (let i = 0; i < fleet.length; i++) {
         const c = fleet[i];
         if (c === activeCar) {
@@ -2630,6 +2638,7 @@ function animate(now) {
         }
       }
     }
+
 
     for (let i = fleet.length - 1; i >= 0; i--) {
       const c = fleet[i];

@@ -1258,6 +1258,7 @@ function buildMultiFloorParkingComplex(scene, colliders, mapStructures, surfaceZ
     floorH: FLOOR_H
   };
 }
+
 export function buildCityWorld(scene, renderer, opts = {}) {
   const isMobile = !!opts.isMobile;
   const colliders = [];
@@ -1395,16 +1396,22 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x94a3b8, 1.35);
   scene.add(hemi);
 
+  // Crisp 2048x2048 player-following shadow camera
   const sun = new THREE.DirectionalLight(0xf0f9ff, 2.2);
-  sun.castShadow = !isMobile;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.near = 20;
-  sun.shadow.camera.far = 900;
-  const d = 240;
-  sun.shadow.camera.left = -d; sun.shadow.camera.right = d;
-  sun.shadow.camera.top = d; sun.shadow.camera.bottom = -d;
-  sun.shadow.bias = -0.0005;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.near = 10;
+  sun.shadow.camera.far = 700;
+  const SHADOW_RANGE = 135;
+  sun.shadow.camera.left = -SHADOW_RANGE;
+  sun.shadow.camera.right = SHADOW_RANGE;
+  sun.shadow.camera.top = SHADOW_RANGE;
+  sun.shadow.camera.bottom = -SHADOW_RANGE;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.045;
   scene.add(sun);
+  scene.add(sun.target);
+  const sunDirOffset = new THREE.Vector3(220, 210, -240);
 
   const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.6);
   rimLight.position.set(-180, 140, -160);
@@ -1419,7 +1426,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   const cityLandmassMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85, metalness: 0.1 });
   const cityLandmass = new THREE.Mesh(new THREE.BoxGeometry(892, 0.4, 908), cityLandmassMat);
   cityLandmass.position.set(0, -0.19, 8);
-  cityLandmass.receiveShadow = !isMobile;
+  cityLandmass.receiveShadow = true;
   scene.add(freezeStatic(cityLandmass));
 
   const dayBlvdTex = createBoulevardTex(false);
@@ -1429,7 +1436,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   const daySmallTex = createSmallStreetTex(false);
   const neonSmallTex = createSmallStreetTex(true);
 
-  const maxAniso = renderer ? Math.min(isMobile ? 4 : 8, renderer.capabilities.getMaxAnisotropy()) : 4;
+  const maxAniso = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 8;
   [dayBlvdTex, neonBlvdTex, dayAveTex, neonAveTex, daySmallTex, neonSmallTex].forEach((t) => {
     t.anisotropy = maxAniso;
     t.needsUpdate = true;
@@ -1452,34 +1459,46 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
   });
 
+  // Instanced roads (collapses 34 road draw calls into 2)
   const roadLen = CITY_HALF * 2 + BOULEVARD_WIDTH;
   const roadNetwork = [];
   const blvdPlaneGeo = new THREE.PlaneGeometry(BOULEVARD_WIDTH, roadLen);
+  blvdPlaneGeo.rotateX(-Math.PI / 2);
   const avePlaneGeo = new THREE.PlaneGeometry(AVENUE_WIDTH, roadLen);
+  avePlaneGeo.rotateX(-Math.PI / 2);
 
+  const blvdCoords = [];
+  const aveCoords = [];
   for (let i = -GRID_EXTENT; i <= GRID_EXTENT; i++) {
     const coord = i * BLOCK_STEP;
     const isBlvd = isBoulevardIndex(i);
     const width = isBlvd ? BOULEVARD_WIDTH : AVENUE_WIDTH;
-    const mat = isBlvd ? blvdMat : aveMat;
-    const geo = isBlvd ? blvdPlaneGeo : avePlaneGeo;
-
-    const roadNS = new THREE.Mesh(geo, mat);
-    roadNS.rotation.x = -Math.PI / 2;
-    roadNS.position.set(coord, isBlvd ? 0.06 : 0.03, 0);
-    roadNS.receiveShadow = !isMobile;
-    scene.add(freezeStatic(roadNS));
-
-    const roadEW = new THREE.Mesh(geo, mat);
-    roadEW.rotation.x = -Math.PI / 2;
-    roadEW.rotation.z = Math.PI / 2;
-    roadEW.position.set(0, isBlvd ? 0.08 : 0.045, coord);
-    roadEW.receiveShadow = !isMobile;
-    scene.add(freezeStatic(roadEW));
-
+    (isBlvd ? blvdCoords : aveCoords).push(coord);
     roadNetwork.push({ axis: 'z', coord, width, isBlvd });
     roadNetwork.push({ axis: 'x', coord, width, isBlvd });
   }
+
+  const roadDummy = new THREE.Object3D();
+  function addInstancedRoads(coords, geo, mat, yNS, yEW) {
+    const inst = new THREE.InstancedMesh(geo, mat, coords.length * 2);
+    inst.receiveShadow = true;
+    let idx = 0;
+    for (const coord of coords) {
+      roadDummy.position.set(coord, yNS, 0);
+      roadDummy.rotation.set(0, 0, 0);
+      roadDummy.updateMatrix();
+      inst.setMatrixAt(idx++, roadDummy.matrix);
+
+      roadDummy.position.set(0, yEW, coord);
+      roadDummy.rotation.set(0, Math.PI / 2, 0);
+      roadDummy.updateMatrix();
+      inst.setMatrixAt(idx++, roadDummy.matrix);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    scene.add(freezeStatic(inst));
+  }
+  addInstancedRoads(blvdCoords, blvdPlaneGeo, blvdMat, 0.06, 0.08);
+  addInstancedRoads(aveCoords, avePlaneGeo, aveMat, 0.03, 0.045);
 
   const dummy = new THREE.Object3D();
   const cwGeo = new THREE.PlaneGeometry(BOULEVARD_WIDTH - 2, 4.5);
@@ -1537,6 +1556,10 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     createBuildingTex('#090d16', '#0c4a6e', '#38bdf8', 2),
     createBuildingTex('#1e1b4b', '#831843', '#ff2a85', 1)
   ];
+  [...cityTexes, ...neonTexes].forEach((t) => {
+    t.anisotropy = maxAniso;
+    t.needsUpdate = true;
+  });
   const buildingMats = cityTexes.map((tex) => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.28, metalness: 0.48 }));
 
   const neonTrimMats = [
@@ -1592,7 +1615,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   });
   const hqPlaza = new THREE.Mesh(new THREE.BoxGeometry(86, 0.24, 86), hqPlazaMat);
   hqPlaza.position.set(56, 0.02, 56);
-  hqPlaza.receiveShadow = !isMobile;
+  hqPlaza.receiveShadow = true;
   scene.add(freezeStatic(hqPlaza));
 
   surfaceZones.push({ type: 'deck', minX: 13, maxX: 99, minZ: 13, maxZ: 99, y: 0.08 });
@@ -1787,7 +1810,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     new THREE.MeshStandardMaterial({ map: depotDeckTex, color: 0x334155, roughness: 0.62, metalness: 0.18 })
   );
   depotGround.position.set(0, -0.17, -594);
-  depotGround.receiveShadow = !isMobile;
+  depotGround.receiveShadow = true;
   scene.add(freezeStatic(depotGround));
 
   const cargoHazardMat = new THREE.MeshStandardMaterial({ map: createHazardStripeTex(), roughness: 0.5 });
@@ -2328,8 +2351,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     deliveryTargetGroup.visible = true;
     buildFixedStageTrail(fromCargo && st.fromCargoPath ? st.fromCargoPath : st.fixedPath);
   }
-
-  // --- 4. NEON VICE GRAND PRIX STADIUM (WEST) — 14-TURN WIDE CIRCUIT + SOLID ANTI-CHEAT BORDERS ---
+    // --- 4. NEON VICE GRAND PRIX STADIUM (WEST) — 14-TURN WIDE CIRCUIT + SOLID ANTI-CHEAT BORDERS ---
   const trackApron = new THREE.Mesh(
     new THREE.BoxGeometry(820, 0.4, 960),
     new THREE.MeshStandardMaterial({ color: 0x090d1a, roughness: 0.85, metalness: 0.15 })
@@ -2776,6 +2798,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
   raceGate.add(new THREE.Mesh(new THREE.TorusGeometry(22, 0.9, 8, 28, Math.PI), new THREE.MeshBasicMaterial({ color: 0xffbe0b })));
   raceGate.visible = false;
   scene.add(raceGate);
+
   // =========================================================================
   // 5. NEON VICE INTERNATIONAL AIRPORT (EAST: 540m x 760m)
   // =========================================================================
@@ -2913,7 +2936,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     new THREE.MeshStandardMaterial({ map: createAirportMasterTex(), roughness: 0.62, metalness: 0.16 })
   );
   airportApron.position.set(752, -0.19, 0);
-  airportApron.receiveShadow = !isMobile;
+  airportApron.receiveShadow = true;
   scene.add(freezeStatic(airportApron));
 
   const airportHelipadPos = { x: 565, z: 245 };
@@ -3275,14 +3298,12 @@ export function buildCityWorld(scene, renderer, opts = {}) {
     airportDetailGroup.add(freezeStatic(fuelSign));
   }
 
-  const fenceMat = new THREE.MeshBasicMaterial({ map: createAirportFenceTex(), transparent: true, side: THREE.DoubleSide, depthWrite: false });
-  const fenceSegments = [
-    { x: 486, z: -198, len: 360, rotY: Math.PI / 2 },
-    { x: 486, z:  198, len: 360, rotY: Math.PI / 2 },
-    { x: 1018, z:   0, len: 752, rotY: Math.PI / 2 },
-    { x: 752, z: -376, len: 532, rotY: 0 },
-    { x: 752, z:  376, len: 532, rotY: 0 }
-  ];
+    const fenceMat = new THREE.MeshBasicMaterial({
+    map: createAirportFenceTex(),
+    alphaTest: 0.4,
+    side: THREE.DoubleSide
+  });
+
   const fencePostCoords = [];
   fenceSegments.forEach((seg) => {
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(seg.len, 5.2), fenceMat);
@@ -3484,8 +3505,9 @@ export function buildCityWorld(scene, renderer, opts = {}) {
 
     if (flatHelipadName) addRooftopHelipad(flatHelipadName, cx, h + 0.52, cz, elevX, elevZ, w, depth);
 
-    if (!isMobile && Math.hypot(cx, cz) < 120) tower.castShadow = true;
-    tower.receiveShadow = !isMobile;
+    // Real shadows across the entire city (frustum-culled automatically by player-following shadow camera)
+    tower.castShadow = true;
+    tower.receiveShadow = true;
     scene.add(freezeStatic(tower));
 
     colliders.push(col);
@@ -3656,7 +3678,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
         if (isFlat || n.includes('floor') || n.includes('ground') || n.includes('shadow') || n.includes('plane') || n.includes('base')) {
           child.visible = false; return;
         }
-        child.castShadow = false; child.receiveShadow = !isMobile;
+        child.castShadow = false; child.receiveShadow = true;
         validMeshes.push(child);
       });
       const box = new THREE.Box3();
@@ -3747,7 +3769,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
       celestialMat.color.setHex(0xffffff); celestialOrb.visible = true; celestialOrb.position.copy(sunPos).multiplyScalar(1400);
       scene.background = new THREE.Color(0x7cc4fa); fog.color.setHex(0xcbe5ff); fog.density = 0.00038;
       hemi.color.setHex(0xe0f2fe); hemi.groundColor.setHex(0x94a3b8); hemi.intensity = 1.35;
-      sun.color.setHex(0xf0f9ff); sun.intensity = 2.2; sun.position.copy(sunPos).multiplyScalar(260);
+      sun.color.setHex(0xf0f9ff); sun.intensity = 2.2; sunDirOffset.copy(sunPos).multiplyScalar(260); sun.position.copy(sunDirOffset);
       rimLight.color.setHex(0xbae6fd); rimLight.intensity = 0.55;
       blvdMat.map = dayBlvdTex; aveMat.map = dayAveTex; smallStreetMat.map = daySmallTex;
       buildingMats.forEach((m, i) => { m.map = cityTexes[i]; m.needsUpdate = true; });
@@ -3758,7 +3780,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
       celestialMat.color.setHex(0xe879f9); celestialOrb.visible = true; celestialOrb.position.set(700, 620, -900);
       scene.background = new THREE.Color(0x050816); fog.color.setHex(0x090e24); fog.density = 0.00056;
       hemi.color.setHex(0x38bdf8); hemi.groundColor.setHex(0x3b0764); hemi.intensity = 1.85;
-      sun.color.setHex(0xbae6fd); sun.intensity = 2.3; sun.position.set(160, 220, 140);
+      sun.color.setHex(0xbae6fd); sun.intensity = 2.3; sunDirOffset.set(160, 220, 140); sun.position.copy(sunDirOffset);
       rimLight.color.setHex(0xe879f9); rimLight.intensity = 1.5;
       blvdMat.map = neonBlvdTex; aveMat.map = neonAveTex; smallStreetMat.map = neonSmallTex;
       buildingMats.forEach((m, i) => { m.map = neonTexes[i]; m.needsUpdate = true; });
@@ -3772,7 +3794,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
       sky.material.uniforms['sunPosition'].value.copy(sunPos);
       scene.background = new THREE.Color(0x38bdf8); fog.color.setHex(0xfef3c7); fog.density = 0.00036;
       hemi.color.setHex(0xfef9c3); hemi.groundColor.setHex(0xd97706); hemi.intensity = 1.45;
-      sun.color.setHex(0xfef08a); sun.intensity = 2.35; sun.position.copy(sunPos).multiplyScalar(260);
+      sun.color.setHex(0xfef08a); sun.intensity = 2.35; sunDirOffset.copy(sunPos).multiplyScalar(260); sun.position.copy(sunDirOffset);
       rimLight.color.setHex(0x38bdf8); rimLight.intensity = 0.75;
       blvdMat.map = dayBlvdTex; aveMat.map = dayAveTex; smallStreetMat.map = daySmallTex;
       buildingMats.forEach((m, i) => { m.map = cityTexes[i]; m.needsUpdate = true; });
@@ -3782,7 +3804,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
       sky.visible = false; stars.visible = true; blackHoleGroup.visible = true; celestialOrb.visible = false;
       scene.background = new THREE.Color(0x1e293b); fog.color.setHex(0x334155); fog.density = 0.00040;
       hemi.color.setHex(0xfef3c7); hemi.groundColor.setHex(0x64748b); hemi.intensity = 1.75;
-      sun.color.setHex(0xfde68a); sun.intensity = 2.45; sun.position.set(220, 210, -240);
+      sun.color.setHex(0xfde68a); sun.intensity = 2.45; sunDirOffset.set(220, 210, -240); sun.position.copy(sunDirOffset);
       rimLight.color.setHex(0xfb923c); rimLight.intensity = 1.1;
       blvdMat.map = dayBlvdTex; aveMat.map = dayAveTex; smallStreetMat.map = daySmallTex;
       buildingMats.forEach((m, i) => { m.map = cityTexes[i]; m.needsUpdate = true; });
@@ -3798,7 +3820,6 @@ export function buildCityWorld(scene, renderer, opts = {}) {
 
   applyTheme(1);
 
-  // Start heavy zone props hidden until within 20m of or inside each zone
   cargoDetailGroup.visible = false;
   trackDetailGroup.visible = false;
   airportDetailGroup.visible = false;
@@ -3840,6 +3861,7 @@ export function buildCityWorld(scene, renderer, opts = {}) {
 
   const worldObj = {
     isMobile, decoPools, hqTrees,
+    sun, sunDirOffset, shadowRange: SHADOW_RANGE,
     updateZoneLOD,
     hqZone, hqStartPos, garagePos, garageSpawnPos, northCargoZone, parkingZones,
     parkedCars: garageBatcher.parkedCars,
@@ -3914,6 +3936,20 @@ export function updateWorldProps(dt, world, focusPos = null, frameCount = 0) {
   worldBeaconTime += dt;
 
   if (focusPos && world.skyRig) world.skyRig.position.set(focusPos.x, 0, focusPos.z);
+
+  // Player-following shadow camera snapped to shadow texels (sharp live shadows, zero shimmer)
+  if (focusPos && world.sun && world.sunDirOffset) {
+    const texel = (world.shadowRange * 2) / 2048;
+    const sx = Math.round(focusPos.x / texel) * texel;
+    const sz = Math.round(focusPos.z / texel) * texel;
+    world.sun.target.position.set(sx, 0, sz);
+    world.sun.position.set(
+      sx + world.sunDirOffset.x,
+      world.sunDirOffset.y,
+      sz + world.sunDirOffset.z
+    );
+  }
+
   if (world.saturnGroup && world.saturnGroup.visible) world.saturnGroup.children[0].rotation.y += dt * 0.04;
   if (world.blackHoleGroup && world.blackHoleGroup.visible) world.blackHoleGroup.children[3].rotation.z += dt * 0.18;
   if (world.trailTex) world.trailTex.offset.y -= dt * 2.4;
@@ -4031,7 +4067,7 @@ export function updateWorldProps(dt, world, focusPos = null, frameCount = 0) {
   }
 
   const cars = world.trafficCars || [];
-  const cullDistSq = world.isMobile ? 145 * 145 : 210 * 210;
+  const cullDistSq = 280 * 280;
 
   for (let i = 0; i < cars.length; i++) {
     const tc = cars[i];
@@ -4104,6 +4140,36 @@ export function updateWorldProps(dt, world, focusPos = null, frameCount = 0) {
   }
 }
 
+const COLLIDER_CELL = 64;
+
+function getColliderGrid(colliders) {
+  if (colliders._grid && colliders._gridCount === colliders.length) {
+    return colliders._grid;
+  }
+  const grid = new Map();
+  for (let i = 0; i < colliders.length; i++) {
+    const b = colliders[i];
+    if (!b || b.minX > 90000) continue;
+    const minCX = Math.floor(b.minX / COLLIDER_CELL);
+    const maxCX = Math.floor(b.maxX / COLLIDER_CELL);
+    const minCZ = Math.floor(b.minZ / COLLIDER_CELL);
+    const maxCZ = Math.floor(b.maxZ / COLLIDER_CELL);
+    for (let cx = minCX; cx <= maxCX; cx++) {
+      for (let cz = minCZ; cz <= maxCZ; cz++) {
+        const key = `${cx},${cz}`;
+        let list = grid.get(key);
+        if (!list) { list = []; grid.set(key, list); }
+        list.push(b);
+      }
+    }
+  }
+  colliders._grid = grid;
+  colliders._gridCount = colliders.length;
+  return grid;
+}
+
+const _seenColliders = new Set();
+
 export function resolveBuildingCollision(pos, radius, colliders) {
   let hit = false;
   const py = pos.y || 0;
@@ -4131,43 +4197,59 @@ export function resolveBuildingCollision(pos, radius, colliders) {
     }
   }
 
-  for (let i = 0; i < colliders.length; i++) {
-    const box = colliders[i];
-    if (pos.x + radius < box.minX || pos.x - radius > box.maxX || pos.z + radius < box.minZ || pos.z - radius > box.maxZ) continue;
-    if (box.minY !== undefined && py + 1.5 < box.minY) continue;
-    if (box.maxY !== undefined && py > box.maxY) continue;
+  const grid = getColliderGrid(colliders);
+  const minCX = Math.floor((pos.x - radius) / COLLIDER_CELL);
+  const maxCX = Math.floor((pos.x + radius) / COLLIDER_CELL);
+  const minCZ = Math.floor((pos.z - radius) / COLLIDER_CELL);
+  const maxCZ = Math.floor((pos.z + radius) / COLLIDER_CELL);
+  _seenColliders.clear();
 
-    if (box.shape === 'circle') {
-      const dx = pos.x - box.cx, dz = pos.z - box.cz;
-      const minDist = box.r + radius, distSq = dx * dx + dz * dz;
-      if (distSq < minDist * minDist) {
-        const dist = Math.sqrt(distSq) || 0.001;
-        pos.x += (dx / dist) * (minDist - dist);
-        pos.z += (dz / dist) * (minDist - dist);
-        hit = true;
-      }
-    } else {
-      const closestX = Math.max(box.minX, Math.min(pos.x, box.maxX));
-      const closestZ = Math.max(box.minZ, Math.min(pos.z, box.maxZ));
-      const dx = pos.x - closestX, dz = pos.z - closestZ;
-      const distSq = dx * dx + dz * dz;
+  for (let cx = minCX; cx <= maxCX; cx++) {
+    for (let cz = minCZ; cz <= maxCZ; cz++) {
+      const list = grid.get(`${cx},${cz}`);
+      if (!list) continue;
+      for (let i = 0; i < list.length; i++) {
+        const box = list[i];
+        if (_seenColliders.has(box)) continue;
+        _seenColliders.add(box);
 
-      if (distSq === 0) {
-        const penLeft = pos.x - box.minX;
-        const penRight = box.maxX - pos.x;
-        const penTop = pos.z - box.minZ;
-        const penBottom = box.maxZ - pos.z;
-        const minPen = Math.min(penLeft, penRight, penTop, penBottom);
-        if (minPen === penLeft) pos.x = box.minX - radius;
-        else if (minPen === penRight) pos.x = box.maxX + radius;
-        else if (minPen === penTop) pos.z = box.minZ - radius;
-        else pos.z = box.maxZ + radius;
-        hit = true;
-      } else if (distSq < rSq) {
-        const dist = Math.sqrt(distSq);
-        pos.x += (dx / dist) * (radius - dist);
-        pos.z += (dz / dist) * (radius - dist);
-        hit = true;
+        if (pos.x + radius < box.minX || pos.x - radius > box.maxX || pos.z + radius < box.minZ || pos.z - radius > box.maxZ) continue;
+        if (box.minY !== undefined && py + 1.5 < box.minY) continue;
+        if (box.maxY !== undefined && py > box.maxY) continue;
+
+        if (box.shape === 'circle') {
+          const dx = pos.x - box.cx, dz = pos.z - box.cz;
+          const minDist = box.r + radius, distSq = dx * dx + dz * dz;
+          if (distSq < minDist * minDist) {
+            const dist = Math.sqrt(distSq) || 0.001;
+            pos.x += (dx / dist) * (minDist - dist);
+            pos.z += (dz / dist) * (minDist - dist);
+            hit = true;
+          }
+        } else {
+          const closestX = Math.max(box.minX, Math.min(pos.x, box.maxX));
+          const closestZ = Math.max(box.minZ, Math.min(pos.z, box.maxZ));
+          const dx = pos.x - closestX, dz = pos.z - closestZ;
+          const distSq = dx * dx + dz * dz;
+
+          if (distSq === 0) {
+            const penLeft = pos.x - box.minX;
+            const penRight = box.maxX - pos.x;
+            const penTop = pos.z - box.minZ;
+            const penBottom = box.maxZ - pos.z;
+            const minPen = Math.min(penLeft, penRight, penTop, penBottom);
+            if (minPen === penLeft) pos.x = box.minX - radius;
+            else if (minPen === penRight) pos.x = box.maxX + radius;
+            else if (minPen === penTop) pos.z = box.minZ - radius;
+            else pos.z = box.maxZ + radius;
+            hit = true;
+          } else if (distSq < rSq) {
+            const dist = Math.sqrt(distSq);
+            pos.x += (dx / dist) * (radius - dist);
+            pos.z += (dz / dist) * (radius - dist);
+            hit = true;
+          }
+        }
       }
     }
   }
