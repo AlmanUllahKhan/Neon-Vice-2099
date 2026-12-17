@@ -8,7 +8,7 @@ const SITE_CONFIG = {
       sha256: "dba6bdf589c2ce769dd427f5fa3e51f2311b9c350a8d09d853fbc47826977229"
     },
     macos: {
-      url: "https://github.com/AlmanUllahKhan/Neon-Vice-2099/releases/download/v2.1.1/Neon%20Vice%202099-2.1.1-arm64.dmg",
+      url: "https://github.com/AlmanUllahKhan/Neon-Vice-2099/releases/download/v2.1.1/Neon.Vice.2099-2.1.1-arm64.dmg",
       size: "158 MB",
       sha256: "83070eca05c4d55f643dca5281558a10a2fccac86092d6504696616e55b687d3"
     }
