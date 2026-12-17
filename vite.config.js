@@ -1,5 +1,9 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: '/Neon-Vice-2099/'
+  base: './',
+  build: {
+    outDir: 'dist',
+    sourcemap: false
+  }
 });
