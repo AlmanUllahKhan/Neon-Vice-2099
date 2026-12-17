@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-  <title>NEON VICE 2099 — Official Desktop Download (Windows &amp; Mac)</title>
+  <title>NEON VICE 2099 — Official Desktop Download (Windows & Mac)</title>
   <meta name="description" content="Download NEON VICE 2099 for Windows (.exe) and MacBook Apple Silicon (.dmg). Free 3D cyberpunk open-world game featuring the Cyber Volt X spaceship, rooftop helipads, and 4 dynamic worlds." />
 
   <!-- Browser Tab & Search Result Icon -->
@@ -23,7 +23,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
-
 <body>
   <!-- Navigation -->
   <header class="navbar">
@@ -222,10 +221,14 @@
             <button class="copy-sha-btn" data-target="mac-sha" title="Copy checksum">Copy</button>
           </div>
 
-          <details class="install-tip">
-            <summary>macOS "Unidentified Developer" Tip</summary>
-            <p>Drag the app into <strong>Applications</strong>. On first launch, <strong>Right-Click (or Control-Click)</strong> the app → <strong>Open</strong> → <strong>Open</strong>. If macOS says it is damaged, run <code>xattr -cr "/Applications/Neon Vice 2099.app"</code> in Terminal.</p>
-          </details>
+          <div class="mac-fix-box">
+            <div class="mac-fix-title">macOS "Damaged App" Fix (First Launch Only)</div>
+            <p>Drag <strong>Neon Vice 2099</strong> to <strong>Applications</strong>, then open <strong>Terminal</strong> and run:</p>
+            <div class="sha-box">
+              <code id="mac-fix-cmd">xattr -cr "/Applications/Neon Vice 2099.app"</code>
+              <button class="copy-sha-btn" data-target="mac-fix-cmd" title="Copy Terminal command">Copy</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

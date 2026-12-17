@@ -797,3 +797,52 @@ a {
   .lb-prev { left: 10px; }
   .lb-next { right: 10px; }
 }
+/* macOS Gatekeeper Fix Box */
+.mac-fix-box {
+  margin-top: 1.15rem;
+  padding: 0.95rem 1rem;
+  border-radius: 10px;
+  background: rgba(255, 0, 127, 0.08);
+  border: 1px solid rgba(255, 0, 127, 0.42);
+  box-shadow: inset 0 0 18px rgba(255, 0, 127, 0.08);
+  font-size: 0.92rem;
+  color: #dce4ff;
+}
+
+.mac-fix-title {
+  font-family: "Orbitron", sans-serif;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--yellow);
+  margin-bottom: 0.4rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.mac-fix-box p {
+  margin-bottom: 0.65rem;
+  line-height: 1.45;
+  color: #cfd6f2;
+}
+
+.mac-fix-box .sha-box {
+  margin-top: 0;
+  background: rgba(6, 6, 15, 0.65);
+  border-color: rgba(255, 0, 127, 0.3);
+}
+
+.mac-fix-box .sha-box code {
+  color: var(--yellow);
+  font-size: 0.8rem;
+}
+
+.mac-fix-box .copy-sha-btn {
+  background: rgba(255, 0, 127, 0.16);
+  color: #ff7ac6;
+  border-color: rgba(255, 0, 127, 0.45);
+}
+
+.mac-fix-box .copy-sha-btn:hover {
+  background: rgba(255, 0, 127, 0.3);
+  color: #fff;
+}
