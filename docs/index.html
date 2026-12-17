@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
   <title>NEON VICE 2099 — Official Desktop Download (Windows & Mac)</title>
-  <meta name="description" content="Download NEON VICE 2099 v2.1.0 for Windows (.exe) and MacBook Apple Silicon (.dmg). Free 3D cyberpunk open-world game with 60 FPS lock, live 2K shadows, and smooth airport flight." />
+  <meta name="description" content="Download NEON VICE 2099 v2.1.1 for Windows (.exe) and MacBook Apple Silicon (.dmg). Free 3D cyberpunk open-world game with 60 FPS lock, live 2K shadows, and smooth airport flight." />
+  <link rel="canonical" href="https://almanullahkhan.github.io/Neon-Vice-2099/" />
 
   <!-- Browser Tab & Search Result Icon -->
   <link rel="icon" type="image/png" href="favicon.png" />
@@ -13,10 +14,35 @@
 
   <!-- Link Preview Card (Discord, WhatsApp, X, etc.) -->
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="NEON VICE 2099 v2.1.0 — Official Desktop Download" />
+  <meta property="og:title" content="NEON VICE 2099 v2.1.1 — Official Desktop Download" />
   <meta property="og:description" content="Free 3D cyberpunk open-world desktop game for Windows and macOS. Pilot the Cyber Volt X, fly rooftop helicopters, and explore 4 dynamic worlds." />
   <meta property="og:image" content="https://almanullahkhan.github.io/Neon-Vice-2099/screenshots/shot1.png" />
   <meta property="og:url" content="https://almanullahkhan.github.io/Neon-Vice-2099/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="NEON VICE 2099 v2.1.1 — Official Desktop Download" />
+  <meta name="twitter:description" content="Free 3D cyberpunk open-world desktop game for Windows and macOS." />
+  <meta name="twitter:image" content="https://almanullahkhan.github.io/Neon-Vice-2099/screenshots/shot1.png" />
+
+  <!-- Structured Data for Search Engines -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "VideoGame",
+      "name": "NEON VICE 2099",
+      "description": "Free 3D cyberpunk open-world desktop game for Windows and Apple Silicon macOS.",
+      "url": "https://almanullahkhan.github.io/Neon-Vice-2099/",
+      "image": "https://almanullahkhan.github.io/Neon-Vice-2099/screenshots/shot1.png",
+      "genre": ["Action", "Open World", "Racing", "Flight Simulation"],
+      "operatingSystem": ["Windows 10", "Windows 11", "macOS 12+ (Apple Silicon)"],
+      "applicationCategory": "Game",
+      "softwareVersion": "2.1.1",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
+    }
+  </script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -27,277 +53,315 @@
   <!-- Navigation -->
   <header class="navbar">
     <div class="container nav-inner">
-      <a href="#top" class="logo">NEON VICE <span>2099</span></a>
+      <a href="#home" class="logo" data-nav="home">NEON VICE <span>2099</span></a>
       <button id="nav-toggle" class="nav-toggle" aria-label="Toggle menu">☰</button>
       <nav id="nav-links" class="nav-links">
-        <a href="#features">World</a>
-        <a href="#screenshots">Screenshots</a>
-        <a href="#changelog"><span class="js-version">v2.1.0</span> Notes</a>
-        <a href="#download">Download</a>
-        <a href="#specs">Specs</a>
+        <a href="#home" data-nav="home">Home</a>
+        <a href="#features" data-nav="features">World</a>
+        <a href="#screenshots" data-nav="screenshots">Screenshots</a>
+        <a href="#changelog" data-nav="changelog"><span class="js-version">v2.1.1</span> Notes</a>
+        <a href="#download" data-nav="download">Download</a>
+        <a href="#specs" data-nav="specs">Specs</a>
         <a href="#download" class="btn btn-sm btn-cyan">Get Desktop Build</a>
       </nav>
     </div>
   </header>
 
-  <!-- Hero Section -->
-  <section id="top" class="hero">
-    <canvas id="hero-canvas"></canvas>
-    <div class="hero-overlay"></div>
-    <div class="container hero-content">
-      <div class="badge">
-        <span class="dot"></span>
-        DESKTOP EDITION • <span class="js-version">v2.1.0</span> • WINDOWS & MACOS
-      </div>
-      <h1 class="glitch-title" data-text="NEON VICE 2099">NEON VICE 2099</h1>
-      <p class="hero-subtitle">
-        Rebuilt exclusively for laptop & PC. Tear through neon highways, rooftop helipads, multi-floor parking towers, and ocean islands at full desktop performance.
-      </p>
+  <main class="page-stage">
+    <!-- PAGE 1: Home / Hero Section (Preserved) -->
+    <section id="top" class="hero page-view active" data-page="home">
+      <canvas id="hero-canvas"></canvas>
+      <div class="hero-overlay"></div>
+      <div class="container hero-content">
+        <div class="badge">
+          <span class="dot"></span>
+          DESKTOP EDITION • <span class="js-version">v2.1.1</span> • WINDOWS & MACOS
+        </div>
+        <h1 class="glitch-title" data-text="NEON VICE 2099">NEON VICE 2099</h1>
+        <p class="hero-subtitle">
+          Rebuilt exclusively for laptop & PC. Tear through neon highways, rooftop helipads, multi-floor parking towers, and ocean islands at full desktop performance.
+        </p>
 
-      <div class="hero-actions">
-        <a id="hero-primary-dl" href="#download" class="btn btn-lg btn-magenta">
-          Download for Desktop
-        </a>
-        <a href="#screenshots" class="btn btn-lg btn-outline">
-          View Screenshots
-        </a>
-      </div>
-      <p id="os-detected-text" class="os-hint">Available for Windows (.exe) and MacBook Apple Silicon (.dmg)</p>
-    </div>
-  </section>
-
-  <!-- Desktop Features -->
-  <section id="features" class="section">
-    <div class="container">
-      <div class="section-header">
-        <span class="eyebrow">ENGINEERED FOR LAPTOP & PC</span>
-        <h2>Built Beyond Mobile Limits</h2>
-      </div>
-
-      <div class="feature-grid">
-        <article class="card feature-card">
-          <div class="feature-icon cyan">01</div>
-          <h3>4 Dynamic Worlds</h3>
-          <p>Launch into <strong>Gargantua Eclipse</strong> by default, or switch seamlessly to <strong>Frost Daylight</strong>, <strong>Night Neon</strong>, and <strong>Saturn Horizon</strong>.</p>
-        </article>
-
-        <article class="card feature-card">
-          <div class="feature-icon magenta">02</div>
-          <h3>Land, Air & Sea</h3>
-          <p>Pilot the overhauled <strong>Cyber Volt X</strong> spaceship, steal rooftop helicopters, explore multi-floor supercar garages, and run ocean island deliveries.</p>
-        </article>
-
-        <article class="card feature-card">
-          <div class="feature-icon yellow">03</div>
-          <h3>Full Keyboard & Mouse</h3>
-          <p>Zero touch clutter. Enjoy responsive WASD driving, crisp free-look camera angles, dedicated garage hotkeys, and secret cheat codes.</p>
-        </article>
-
-        <article class="card feature-card">
-          <div class="feature-icon cyan">04</div>
-          <h3>Offline Native Installer</h3>
-          <p>Packaged as a standalone desktop app for Windows and Apple Silicon MacBooks—install once and launch straight from your desktop anytime.</p>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- Read-Only Screenshot Gallery -->
-  <section id="screenshots" class="section section-alt">
-    <div class="container">
-      <div class="section-header">
-        <span class="eyebrow">IN-GAME CAPTURES</span>
-        <h2>Official Screenshots</h2>
-        <p class="section-desc">Click any screenshot to inspect in full resolution.</p>
-      </div>
-
-      <div id="gallery-grid" class="gallery-grid">
-        <!-- Populated automatically from SITE_CONFIG.screenshots in script.js -->
-      </div>
-    </div>
-  </section>
-
-  <!-- v2.1.0 Patch Notes -->
-  <section id="changelog" class="section">
-    <div class="container">
-      <div class="section-header">
-        <span class="eyebrow">LATEST RELEASE HIGHLIGHTS</span>
-        <h2>What’s New in <span class="js-version">v2.1.0</span></h2>
-        <p class="section-desc">Locked-in 60 FPS frame pacing, sharper live shadows, and lag-free airport flight.</p>
-      </div>
-
-      <div class="changelog-grid">
-        <article class="card changelog-card">
-          <div class="changelog-tag cyan">PERFORMANCE & SHADOWS</div>
-          <h3>60 FPS Lock & Live 2K Shadows</h3>
-          <ul class="changelog-list">
-            <li><strong>Smooth Frame Pacing:</strong> Removed 60Hz frame-skip stutters, added spatial collision lookup, and instanced city roads for steady 60 FPS.</li>
-            <li><strong>Player-Following 2K Shadows:</strong> Upgraded shadow resolution to 2048×2048 with PCFSoftShadowMap and crisp Retina rendering.</li>
-            <li><strong>Airport Flight Optimization:</strong> Eliminated fence overdraw and tuned airborne culling so flying toward East Airport stays smooth.</li>
-          </ul>
-        </article>
-
-        <article class="card changelog-card highlight">
-          <div class="changelog-tag magenta">FLAGSHIP OVERHAUL</div>
-          <h3>Cyber Volt X Spaceship</h3>
-          <ul class="changelog-list">
-            <li><strong>New Spaceship Rig:</strong> Upgraded the hyper-class Cyber Volt X slot with a centered hull, flat pitch/roll lock, and exclusive player-only access (blocked for AI racers).</li>
-            <li><strong>Environment-Reactive Visuals:</strong> Seamlessly switch across all 4 worlds with real-time lighting and reflections:</li>
-          </ul>
-          <div class="env-pills">
-            <span class="env-pill fire">Gargantua Eclipse</span>
-            <span class="env-pill frost">Frost Daylight</span>
-            <span class="env-pill neon">Night Neon</span>
-            <span class="env-pill white">Saturn Horizon</span>
-          </div>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- Download Section -->
-  <section id="download" class="section section-alt">
-    <div class="container">
-      <div class="section-header">
-        <span class="eyebrow">FREE DESKTOP RELEASE</span>
-        <h2>Choose Your Platform</h2>
-        <p class="section-desc">Current Release: <strong class="js-version">v2.1.0</strong> • Direct Standalone Installers</p>
-      </div>
-
-      <div class="download-grid">
-        <!-- Windows Card -->
-        <div id="card-windows" class="card download-card">
-          <div class="platform-top">
-            <div class="platform-badge cyan">WINDOWS</div>
-            <span id="win-recommended" class="rec-tag hidden">DETECTED OS</span>
-          </div>
-          <h3>Windows PC / Laptop</h3>
-          <p class="platform-sub">Windows 10 / 11 (64-bit) • Installer (.exe)</p>
-
-          <ul class="meta-list">
-            <li><span>Version</span><strong class="js-version">v2.1.0</strong></li>
-            <li><span>Package</span><strong>Setup .exe</strong></li>
-            <li><span>File Size</span><strong id="win-size">147 MB</strong></li>
-          </ul>
-
-          <a id="dl-win-btn" href="#" class="btn btn-lg btn-cyan btn-full" download>
-            Download for Windows (.exe)
+        <div class="hero-actions">
+          <a id="hero-primary-dl" href="#download" class="btn btn-lg btn-magenta">
+            Download for Desktop
           </a>
+          <a href="#screenshots" class="btn btn-lg btn-outline">
+            View Screenshots
+          </a>
+        </div>
+        <p id="os-detected-text" class="os-hint">Available for Windows (.exe) and MacBook Apple Silicon (.dmg)</p>
+      </div>
+    </section>
 
-          <div class="sha-box">
-            <span>SHA-256:</span>
-            <code id="win-sha">816644c9379387b1d66470e24ee04c983dc8227137296c6f1c4dac98b07557b9</code>
-            <button class="copy-sha-btn" data-target="win-sha" title="Copy checksum">Copy</button>
-          </div>
-
-          <details class="install-tip" open>
-            <summary>Windows SmartScreen Warning?</summary>
-            <p>Because this is an indie build, Windows Defender may show "Windows protected your PC". Click <strong>More info</strong> → <strong>Run anyway</strong> to install.</p>
-          </details>
+    <!-- PAGE 2: World / Features -->
+    <section id="features" class="section page-view" data-page="features">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow">ENGINEERED FOR LAPTOP & PC</span>
+          <h2>Built Beyond Mobile Limits</h2>
         </div>
 
-        <!-- macOS Card -->
-        <div id="card-macos" class="card download-card">
-          <div class="platform-top">
-            <div class="platform-badge magenta">MACBOOK</div>
-            <span id="mac-recommended" class="rec-tag hidden">DETECTED OS</span>
-          </div>
-          <h3>macOS (Apple Silicon — M1 / M2 / M3 / M4)</h3>
-          <p class="platform-sub">macOS 12+ • arm64 Disk Image (.dmg)</p>
+        <div class="feature-grid">
+          <article class="card feature-card">
+            <div class="feature-icon cyan">01</div>
+            <h3>4 Dynamic Worlds</h3>
+            <p>Launch into <strong>Gargantua Eclipse</strong> by default, or switch seamlessly to <strong>Frost Daylight</strong>, <strong>Night Neon</strong>, and <strong>Saturn Horizon</strong>.</p>
+          </article>
 
-          <ul class="meta-list">
-            <li><span>Version</span><strong class="js-version">v2.1.0</strong></li>
-            <li><span>Package</span><strong>arm64 .dmg</strong></li>
-            <li><span>File Size</span><strong id="mac-size">160 MB</strong></li>
-          </ul>
+          <article class="card feature-card">
+            <div class="feature-icon magenta">02</div>
+            <h3>Land, Air & Sea</h3>
+            <p>Pilot the overhauled <strong>Cyber Volt X</strong> spaceship, steal rooftop helicopters, explore multi-floor supercar garages, and run ocean island deliveries.</p>
+          </article>
 
-          <a id="dl-mac-btn" href="#" class="btn btn-lg btn-magenta btn-full" download>
-            Download for MacBook (.dmg)
-          </a>
+          <article class="card feature-card">
+            <div class="feature-icon yellow">03</div>
+            <h3>Full Keyboard & Mouse</h3>
+            <p>Zero touch clutter. Enjoy responsive WASD driving, crisp free-look camera angles, dedicated garage hotkeys, and secret cheat codes.</p>
+          </article>
 
-          <div class="sha-box">
-            <span>SHA-256:</span>
-            <code id="mac-sha">0bd475e593f27ed4f911adcbb22dc25c53a7ac519c6a775ee14dee86ee91bd11</code>
-            <button class="copy-sha-btn" data-target="mac-sha" title="Copy checksum">Copy</button>
-          </div>
+          <article class="card feature-card">
+            <div class="feature-icon cyan">04</div>
+            <h3>Offline Native Installer</h3>
+            <p>Packaged as a standalone desktop app for Windows and Apple Silicon MacBooks—install once and launch straight from your desktop anytime.</p>
+          </article>
+        </div>
 
-          <div class="mac-fix-box">
-            <div class="mac-fix-title">macOS "Damaged App" Fix (First Launch Only)</div>
-            <p>Drag <strong>Neon Vice 2099</strong> to <strong>Applications</strong>, then open <strong>Terminal</strong> and run:</p>
+        <div class="page-nav-row">
+          <a href="#home" class="btn btn-sm btn-outline">← Home</a>
+          <a href="#screenshots" class="btn btn-sm btn-cyan">View Screenshots →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 3: Read-Only Screenshot Gallery -->
+    <section id="screenshots" class="section section-alt page-view" data-page="screenshots">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow">IN-GAME CAPTURES</span>
+          <h2>Official Screenshots</h2>
+          <p class="section-desc">Click any screenshot to inspect in full resolution.</p>
+        </div>
+
+        <div id="gallery-grid" class="gallery-grid">
+          <!-- Populated automatically from SITE_CONFIG.screenshots in script.js -->
+        </div>
+
+        <div class="page-nav-row">
+          <a href="#features" class="btn btn-sm btn-outline">← World</a>
+          <a href="#changelog" class="btn btn-sm btn-cyan"><span class="js-version">v2.1.1</span> Notes →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 4: v2.1.1 Patch Notes -->
+    <section id="changelog" class="section page-view" data-page="changelog">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow">LATEST RELEASE HIGHLIGHTS</span>
+          <h2>What’s New in <span class="js-version">v2.1.1</span></h2>
+          <p class="section-desc">Fixed airport world crash, restored classic start screen UI, and clean automated desktop releases.</p>
+        </div>
+
+        <div class="changelog-grid">
+          <article class="card changelog-card highlight">
+            <div class="changelog-tag yellow">v2.1.1 HOTFIX & UI</div>
+            <h3>World Fix & Classic Start Screen</h3>
+            <ul class="changelog-list">
+              <li><strong>Airport Fence Crash Fixed:</strong> Restored the missing <code>fenceSegments</code> definition with alpha-test rendering so the 3D scene loads cleanly without a black screen.</li>
+              <li><strong>Restored Start Screen UI:</strong> Brought back the preferred Neon Vice 2099 start screen layout and controls panel, updated to <strong>v2.1.1</strong>.</li>
+              <li><strong>Automated Release Packaging:</strong> Fixed the release workflow so both Windows (<code>.exe</code>) and macOS (<code>.dmg</code>) installers attach cleanly to the latest tag.</li>
+            </ul>
+          </article>
+
+          <article class="card changelog-card">
+            <div class="changelog-tag cyan">PERFORMANCE & SHADOWS</div>
+            <h3>60 FPS Lock & Live 2K Shadows</h3>
+            <ul class="changelog-list">
+              <li><strong>Smooth Frame Pacing:</strong> Removed 60Hz frame-skip stutters, added spatial collision lookup, and instanced city roads for steady 60 FPS.</li>
+              <li><strong>Player-Following 2K Shadows:</strong> Upgraded shadow resolution to 2048×2048 with PCFSoftShadowMap and crisp Retina rendering.</li>
+              <li><strong>Airport Flight Optimization:</strong> Cut fence overdraw and tuned airborne culling so flying toward East Airport stays smooth.</li>
+            </ul>
+          </article>
+
+          <article class="card changelog-card">
+            <div class="changelog-tag magenta">FLAGSHIP OVERHAUL</div>
+            <h3>Cyber Volt X Spaceship</h3>
+            <ul class="changelog-list">
+              <li><strong>New Spaceship Rig:</strong> Upgraded the hyper-class Cyber Volt X slot with a centered hull, flat pitch/roll lock, and exclusive player-only access (blocked for AI racers).</li>
+              <li><strong>Environment-Reactive Visuals:</strong> Seamlessly switch across all 4 worlds with real-time lighting and reflections:</li>
+            </ul>
+            <div class="env-pills">
+              <span class="env-pill fire">Gargantua Eclipse</span>
+              <span class="env-pill frost">Frost Daylight</span>
+              <span class="env-pill neon">Night Neon</span>
+              <span class="env-pill white">Saturn Horizon</span>
+            </div>
+          </article>
+        </div>
+
+        <div class="page-nav-row">
+          <a href="#screenshots" class="btn btn-sm btn-outline">← Screenshots</a>
+          <a href="#download" class="btn btn-sm btn-magenta">Go to Downloads →</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 5: Download Section -->
+    <section id="download" class="section section-alt page-view" data-page="download">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow">FREE DESKTOP RELEASE</span>
+          <h2>Choose Your Platform</h2>
+          <p class="section-desc">Current Release: <strong class="js-version">v2.1.1</strong> • Direct Standalone Installers</p>
+        </div>
+
+        <div class="download-grid">
+          <!-- Windows Card -->
+          <div id="card-windows" class="card download-card">
+            <div class="platform-top">
+              <div class="platform-badge cyan">WINDOWS</div>
+              <span id="win-recommended" class="rec-tag hidden">DETECTED OS</span>
+            </div>
+            <h3>Windows PC / Laptop</h3>
+            <p class="platform-sub">Windows 10 / 11 (64-bit) • Installer (.exe)</p>
+
+            <ul class="meta-list">
+              <li><span>Version</span><strong class="js-version">v2.1.1</strong></li>
+              <li><span>Package</span><strong>Setup .exe</strong></li>
+              <li><span>File Size</span><strong id="win-size">147 MB</strong></li>
+            </ul>
+
+            <a id="dl-win-btn" href="https://github.com/AlmanUllahKhan/Neon-Vice-2099/releases/download/v2.1.1/Neon.Vice.2099.Setup.2.1.1.exe" class="btn btn-lg btn-cyan btn-full" download>
+              Download for Windows (.exe)
+            </a>
+
             <div class="sha-box">
-              <code id="mac-fix-cmd">xattr -cr "/Applications/Neon Vice 2099.app"</code>
-              <button class="copy-sha-btn" data-target="mac-fix-cmd" title="Copy Terminal command">Copy</button>
+              <span>SHA-256:</span>
+              <code id="win-sha">dba6bdf589c2ce769dd427f5fa3e51f2311b9c350a8d09d853fbc47826977229</code>
+              <button class="copy-sha-btn" data-target="win-sha" title="Copy checksum">Copy</button>
+            </div>
+
+            <details class="install-tip" open>
+              <summary>Windows SmartScreen Warning?</summary>
+              <p>Because this is an indie build, Windows Defender may show "Windows protected your PC". Click <strong>More info</strong> → <strong>Run anyway</strong> to install.</p>
+            </details>
+          </div>
+
+          <!-- macOS Card -->
+          <div id="card-macos" class="card download-card">
+            <div class="platform-top">
+              <div class="platform-badge magenta">MACBOOK</div>
+              <span id="mac-recommended" class="rec-tag hidden">DETECTED OS</span>
+            </div>
+            <h3>macOS (Apple Silicon — M1 / M2 / M3 / M4)</h3>
+            <p class="platform-sub">macOS 12+ • arm64 Disk Image (.dmg)</p>
+
+            <ul class="meta-list">
+              <li><span>Version</span><strong class="js-version">v2.1.1</strong></li>
+              <li><span>Package</span><strong>arm64 .dmg</strong></li>
+              <li><span>File Size</span><strong id="mac-size">158 MB</strong></li>
+            </ul>
+
+            <a id="dl-mac-btn" href="https://github.com/AlmanUllahKhan/Neon-Vice-2099/releases/download/v2.1.1/Neon%20Vice%202099-2.1.1-arm64.dmg" class="btn btn-lg btn-magenta btn-full" download>
+              Download for MacBook (.dmg)
+            </a>
+
+            <div class="sha-box">
+              <span>SHA-256:</span>
+              <code id="mac-sha">83070eca05c4d55f643dca5281558a10a2fccac86092d6504696616e55b687d3</code>
+              <button class="copy-sha-btn" data-target="mac-sha" title="Copy checksum">Copy</button>
+            </div>
+
+            <div class="mac-fix-box">
+              <div class="mac-fix-title">macOS "Damaged App" Fix (First Launch Only)</div>
+              <p>Drag <strong>Neon Vice 2099</strong> to <strong>Applications</strong>, then open <strong>Terminal</strong> and run:</p>
+              <div class="sha-box">
+                <code id="mac-fix-cmd">xattr -cr "/Applications/Neon Vice 2099.app"</code>
+                <button class="copy-sha-btn" data-target="mac-fix-cmd" title="Copy Terminal command">Copy</button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </div>
-  </section>
 
-  <!-- System Requirements -->
-  <section id="specs" class="section">
-    <div class="container">
-      <div class="section-header">
-        <span class="eyebrow">HARDWARE CHECK</span>
-        <h2>System Requirements</h2>
-      </div>
-
-      <div class="spec-tabs">
-        <button class="spec-tab active" data-os="windows">Windows</button>
-        <button class="spec-tab" data-os="macos">MacBook (Apple Silicon)</button>
-      </div>
-
-      <div id="specs-windows" class="spec-panel active">
-        <div class="spec-grid">
-          <div class="card spec-card">
-            <h4>Minimum</h4>
-            <ul>
-              <li><strong>OS:</strong> Windows 10 (64-bit)</li>
-              <li><strong>CPU:</strong> Intel Core i3 / AMD Ryzen 3</li>
-              <li><strong>RAM:</strong> 4 GB</li>
-              <li><strong>GPU:</strong> WebGL2-capable Integrated Graphics</li>
-              <li><strong>Storage:</strong> 500 MB free space</li>
-            </ul>
-          </div>
-          <div class="card spec-card highlight">
-            <h4>Recommended</h4>
-            <ul>
-              <li><strong>OS:</strong> Windows 11 (64-bit)</li>
-              <li><strong>CPU:</strong> Intel Core i5 / AMD Ryzen 5</li>
-              <li><strong>RAM:</strong> 8 GB+</li>
-              <li><strong>GPU:</strong> Dedicated GPU or Iris Xe / Vega</li>
-              <li><strong>Storage:</strong> 500 MB SSD</li>
-            </ul>
-          </div>
+        <div class="page-nav-row">
+          <a href="#changelog" class="btn btn-sm btn-outline">← <span class="js-version">v2.1.1</span> Notes</a>
+          <a href="#specs" class="btn btn-sm btn-cyan">System Specs →</a>
         </div>
       </div>
+    </section>
 
-      <div id="specs-macos" class="spec-panel">
-        <div class="spec-grid">
-          <div class="card spec-card">
-            <h4>Minimum</h4>
-            <ul>
-              <li><strong>OS:</strong> macOS 12 Monterey or later</li>
-              <li><strong>Chip:</strong> Apple Silicon M1 (arm64)</li>
-              <li><strong>Memory:</strong> 8 GB unified memory</li>
-              <li><strong>Graphics:</strong> Apple Silicon Integrated GPU</li>
-              <li><strong>Storage:</strong> 500 MB free space</li>
-            </ul>
-          </div>
-          <div class="card spec-card highlight">
-            <h4>Recommended</h4>
-            <ul>
-              <li><strong>OS:</strong> macOS 14 Sonoma or later</li>
-              <li><strong>Chip:</strong> Apple M1 / M2 / M3 / M4</li>
-              <li><strong>Memory:</strong> 8 GB – 16 GB unified memory</li>
-              <li><strong>Graphics:</strong> Metal / WebGL2 Hardware Accelerated</li>
-              <li><strong>Storage:</strong> 500 MB SSD</li>
-            </ul>
+    <!-- PAGE 6: System Requirements -->
+    <section id="specs" class="section page-view" data-page="specs">
+      <div class="container">
+        <div class="section-header">
+          <span class="eyebrow">HARDWARE CHECK</span>
+          <h2>System Requirements</h2>
+        </div>
+
+        <div class="spec-tabs">
+          <button class="spec-tab active" data-os="windows">Windows</button>
+          <button class="spec-tab" data-os="macos">MacBook (Apple Silicon)</button>
+        </div>
+
+        <div id="specs-windows" class="spec-panel active">
+          <div class="spec-grid">
+            <div class="card spec-card">
+              <h4>Minimum</h4>
+              <ul>
+                <li><strong>OS:</strong> Windows 10 (64-bit)</li>
+                <li><strong>CPU:</strong> Intel Core i3 / AMD Ryzen 3</li>
+                <li><strong>RAM:</strong> 4 GB</li>
+                <li><strong>GPU:</strong> WebGL2-capable Integrated Graphics</li>
+                <li><strong>Storage:</strong> 500 MB free space</li>
+              </ul>
+            </div>
+            <div class="card spec-card highlight">
+              <h4>Recommended</h4>
+              <ul>
+                <li><strong>OS:</strong> Windows 11 (64-bit)</li>
+                <li><strong>CPU:</strong> Intel Core i5 / AMD Ryzen 5</li>
+                <li><strong>RAM:</strong> 8 GB+</li>
+                <li><strong>GPU:</strong> Dedicated GPU or Iris Xe / Vega</li>
+                <li><strong>Storage:</strong> 500 MB SSD</li>
+              </ul>
+            </div>
           </div>
         </div>
+
+        <div id="specs-macos" class="spec-panel">
+          <div class="spec-grid">
+            <div class="card spec-card">
+              <h4>Minimum</h4>
+              <ul>
+                <li><strong>OS:</strong> macOS 12 Monterey or later</li>
+                <li><strong>Chip:</strong> Apple Silicon M1 (arm64)</li>
+                <li><strong>Memory:</strong> 8 GB unified memory</li>
+                <li><strong>Graphics:</strong> Apple Silicon Integrated GPU</li>
+                <li><strong>Storage:</strong> 500 MB free space</li>
+              </ul>
+            </div>
+            <div class="card spec-card highlight">
+              <h4>Recommended</h4>
+              <ul>
+                <li><strong>OS:</strong> macOS 14 Sonoma or later</li>
+                <li><strong>Chip:</strong> Apple M1 / M2 / M3 / M4</li>
+                <li><strong>Memory:</strong> 8 GB – 16 GB unified memory</li>
+                <li><strong>Graphics:</strong> Metal / WebGL2 Hardware Accelerated</li>
+                <li><strong>Storage:</strong> 500 MB SSD</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="page-nav-row">
+          <a href="#download" class="btn btn-sm btn-outline">← Download</a>
+          <a href="#home" class="btn btn-sm btn-magenta">Back to Home</a>
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
+  </main>
 
   <!-- Footer -->
   <footer class="footer">
@@ -307,10 +371,12 @@
         <p class="footer-note">Built for desktop. Official download portal.</p>
       </div>
       <div class="footer-links">
-        <a href="#top">Top</a>
-        <a href="#screenshots">Screenshots</a>
-        <a href="#changelog"><span class="js-version">v2.1.0</span> Notes</a>
-        <a href="#download">Download</a>
+        <a href="#home" data-nav="home">Home</a>
+        <a href="#features" data-nav="features">World</a>
+        <a href="#screenshots" data-nav="screenshots">Screenshots</a>
+        <a href="#changelog" data-nav="changelog"><span class="js-version">v2.1.1</span> Notes</a>
+        <a href="#download" data-nav="download">Download</a>
+        <a href="#specs" data-nav="specs">Specs</a>
       </div>
     </div>
   </footer>
@@ -320,7 +386,7 @@
     <button id="lb-close" class="lb-btn lb-close" aria-label="Close">×</button>
     <button id="lb-prev" class="lb-btn lb-prev" aria-label="Previous">❮</button>
     <div class="lb-content">
-      <img id="lightbox-img" src="" alt="Game Screenshot" />
+      <img id="lightbox-img" src="" alt="NEON VICE 2099 Game Screenshot" />
       <div class="lb-caption">
         <div>
           <h3 id="lightbox-title"></h3>

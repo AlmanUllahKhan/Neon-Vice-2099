@@ -18,7 +18,7 @@
 }
 
 html {
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
 }
 
 body {
@@ -27,6 +27,9 @@ body {
   font-family: "Rajdhani", system-ui, sans-serif;
   line-height: 1.6;
   overflow-x: hidden;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
 
 h1, h2, h3, h4, .logo {
@@ -48,6 +51,48 @@ a {
   display: none !important;
 }
 
+/* Multipage Stage & Transitions */
+.page-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-view {
+  display: none;
+}
+
+.page-view.active {
+  display: block;
+  animation: pageFadeIn 0.28s ease;
+}
+
+.hero.page-view.active {
+  display: flex;
+}
+
+@keyframes pageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-nav-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 3rem;
+  padding-top: 1.6rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
 /* Navbar */
 .navbar {
   position: fixed;
@@ -55,7 +100,7 @@ a {
   left: 0;
   width: 100%;
   z-index: 50;
-  background: rgba(6, 6, 15, 0.8);
+  background: rgba(6, 6, 15, 0.85);
   backdrop-filter: blur(14px);
   border-bottom: 1px solid rgba(0, 245, 255, 0.16);
 }
@@ -82,13 +127,32 @@ a {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 1.5rem;
+  gap: 1.35rem;
   font-weight: 600;
   font-size: 1.02rem;
 }
 
-.nav-links a:not(.btn):hover {
+.nav-links a:not(.btn) {
+  position: relative;
+  padding: 0.25rem 0;
+  transition: color 0.2s ease;
+}
+
+.nav-links a:not(.btn):hover,
+.nav-links a.active-link:not(.btn) {
   color: var(--cyan);
+}
+
+.nav-links a.active-link:not(.btn)::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan);
 }
 
 .nav-toggle {
@@ -156,8 +220,8 @@ a {
 /* Hero */
 .hero {
   position: relative;
-  min-height: 92vh;
-  display: flex;
+  flex: 1;
+  min-height: calc(100vh - 96px);
   align-items: center;
   padding-top: 70px;
   overflow: hidden;
@@ -239,13 +303,13 @@ a {
 
 /* Sections & Cards */
 .section {
-  padding: 5.5rem 0;
+  flex: 1;
+  min-height: calc(100vh - 96px);
+  padding: 7rem 0 4.5rem;
 }
 
 .section-alt {
   background: var(--bg-alt);
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 .section-header {
@@ -323,10 +387,10 @@ a {
   grid-template-columns: repeat(2, 1fr);
   gap: 1.5rem;
 }
+
 @media (max-width: 768px) {
   .gallery-grid { grid-template-columns: 1fr; }
 }
-
 
 .shot-card {
   position: relative;
@@ -416,15 +480,16 @@ a {
   font-size: 0.95rem;
 }
 
-/* v2.0.0 Changelog */
+/* Changelog */
 .changelog-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-  gap: 1.6rem;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 1.5rem;
 }
 
 .changelog-card.highlight {
   border-color: rgba(255, 0, 127, 0.45);
+  box-shadow: 0 0 28px rgba(255, 0, 127, 0.12);
 }
 
 .changelog-tag {
@@ -449,6 +514,12 @@ a {
   border: 1px solid rgba(255, 0, 127, 0.45);
 }
 
+.changelog-tag.yellow {
+  background: rgba(255, 230, 0, 0.12);
+  color: var(--yellow);
+  border: 1px solid rgba(255, 230, 0, 0.4);
+}
+
 .changelog-card h3 {
   font-size: 1.2rem;
   margin-bottom: 1rem;
@@ -471,6 +542,14 @@ a {
   position: absolute;
   left: 0;
   color: var(--cyan);
+}
+
+.changelog-list code {
+  color: var(--yellow);
+  background: rgba(0, 0, 0, 0.45);
+  padding: 0.08rem 0.35rem;
+  border-radius: 4px;
+  font-size: 0.88em;
 }
 
 .env-pills {
@@ -621,6 +700,56 @@ a {
   border-radius: 4px;
 }
 
+/* macOS Gatekeeper Fix Box */
+.mac-fix-box {
+  margin-top: 1.15rem;
+  padding: 0.95rem 1rem;
+  border-radius: 10px;
+  background: rgba(255, 0, 127, 0.08);
+  border: 1px solid rgba(255, 0, 127, 0.42);
+  box-shadow: inset 0 0 18px rgba(255, 0, 127, 0.08);
+  font-size: 0.92rem;
+  color: #dce4ff;
+}
+
+.mac-fix-title {
+  font-family: "Orbitron", sans-serif;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--yellow);
+  margin-bottom: 0.4rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.mac-fix-box p {
+  margin-bottom: 0.65rem;
+  line-height: 1.45;
+  color: #cfd6f2;
+}
+
+.mac-fix-box .sha-box {
+  margin-top: 0;
+  background: rgba(6, 6, 15, 0.65);
+  border-color: rgba(255, 0, 127, 0.3);
+}
+
+.mac-fix-box .sha-box code {
+  color: var(--yellow);
+  font-size: 0.8rem;
+}
+
+.mac-fix-box .copy-sha-btn {
+  background: rgba(255, 0, 127, 0.16);
+  color: #ff7ac6;
+  border-color: rgba(255, 0, 127, 0.45);
+}
+
+.mac-fix-box .copy-sha-btn:hover {
+  background: rgba(255, 0, 127, 0.3);
+  color: #fff;
+}
+
 /* Specs */
 .spec-tabs {
   display: flex;
@@ -676,7 +805,8 @@ a {
 
 /* Footer */
 .footer {
-  padding: 2.5rem 0;
+  padding: 1.8rem 0;
+  background: var(--bg-void);
   border-top: 1px solid rgba(0, 245, 255, 0.14);
 }
 
@@ -692,12 +822,16 @@ a {
 
 .footer-links {
   display: flex;
-  gap: 1.5rem;
+  flex-wrap: wrap;
+  gap: 1.3rem;
   color: var(--muted);
   font-weight: 600;
 }
 
-.footer-links a:hover { color: var(--cyan); }
+.footer-links a:hover,
+.footer-links a.active-link {
+  color: var(--cyan);
+}
 
 /* Lightbox */
 .lightbox {
@@ -794,55 +928,7 @@ a {
     border-bottom: 1px solid var(--border);
   }
   .nav-links.open { display: flex; }
+  .section { padding: 6rem 0 3.5rem; }
   .lb-prev { left: 10px; }
   .lb-next { right: 10px; }
-}
-/* macOS Gatekeeper Fix Box */
-.mac-fix-box {
-  margin-top: 1.15rem;
-  padding: 0.95rem 1rem;
-  border-radius: 10px;
-  background: rgba(255, 0, 127, 0.08);
-  border: 1px solid rgba(255, 0, 127, 0.42);
-  box-shadow: inset 0 0 18px rgba(255, 0, 127, 0.08);
-  font-size: 0.92rem;
-  color: #dce4ff;
-}
-
-.mac-fix-title {
-  font-family: "Orbitron", sans-serif;
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: var(--yellow);
-  margin-bottom: 0.4rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-}
-
-.mac-fix-box p {
-  margin-bottom: 0.65rem;
-  line-height: 1.45;
-  color: #cfd6f2;
-}
-
-.mac-fix-box .sha-box {
-  margin-top: 0;
-  background: rgba(6, 6, 15, 0.65);
-  border-color: rgba(255, 0, 127, 0.3);
-}
-
-.mac-fix-box .sha-box code {
-  color: var(--yellow);
-  font-size: 0.8rem;
-}
-
-.mac-fix-box .copy-sha-btn {
-  background: rgba(255, 0, 127, 0.16);
-  color: #ff7ac6;
-  border-color: rgba(255, 0, 127, 0.45);
-}
-
-.mac-fix-box .copy-sha-btn:hover {
-  background: rgba(255, 0, 127, 0.3);
-  color: #fff;
 }

@@ -1,16 +1,16 @@
 const SITE_CONFIG = {
-  version: "v2.1.0",
+  version: "v2.1.1",
   repoBase: "https://github.com/AlmanUllahKhan/Neon-Vice-2099",
   downloads: {
     windows: {
-      url: "https://github.com/AlmanUllahKhan/Neon-Vice-2099/releases/download/v2.1.0/Neon.Vice.2099.Setup.2.1.0.exe",
+      url: "https://github.com/AlmanUllahKhan/Neon-Vice-2099/releases/download/v2.1.1/Neon.Vice.2099.Setup.2.1.1.exe",
       size: "147 MB",
-      sha256: "816644c9379387b1d66470e24ee04c983dc8227137296c6f1c4dac98b07557b9"
+      sha256: "dba6bdf589c2ce769dd427f5fa3e51f2311b9c350a8d09d853fbc47826977229"
     },
     macos: {
-      url: "https://github.com/AlmanUllahKhan/Neon-Vice-2099/releases/download/v2.1.0/Neon%20Vice%202099-2.1.0-arm64.dmg",
-      size: "160 MB",
-      sha256: "0bd475e593f27ed4f911adcbb22dc25c53a7ac519c6a775ee14dee86ee91bd11"
+      url: "https://github.com/AlmanUllahKhan/Neon-Vice-2099/releases/download/v2.1.1/Neon%20Vice%202099-2.1.1-arm64.dmg",
+      size: "158 MB",
+      sha256: "83070eca05c4d55f643dca5281558a10a2fccac86092d6504696616e55b687d3"
     }
   },
   screenshots: [
@@ -112,7 +112,7 @@ if (galleryGrid) {
     card.innerHTML = `
       <div class="shot-media">
         <span class="shot-tag">${shot.tag || "CAPTURE"}</span>
-        <img src="${shot.src}" alt="${shot.title}" loading="lazy" />
+        <img src="${shot.src}" alt="NEON VICE 2099 — ${shot.title}" loading="lazy" />
       </div>
       <div class="shot-info">
         <h3>${shot.title}</h3>
@@ -135,7 +135,7 @@ function openLightbox(idx) {
   const shot = SITE_CONFIG.screenshots[currentShotIdx];
   if (lbImg) {
     lbImg.src = shot.src;
-    lbImg.alt = shot.title;
+    lbImg.alt = `NEON VICE 2099 — ${shot.title}`;
   }
   if (lbTitle) lbTitle.textContent = shot.title;
   if (lbDesc) lbDesc.textContent = shot.desc;
@@ -214,9 +214,9 @@ const navLinks = document.getElementById("nav-links");
 navToggle?.addEventListener("click", () => {
   navLinks?.classList.toggle("open");
 });
-navLinks?.querySelectorAll("a").forEach((a) => {
-  a.addEventListener("click", () => navLinks.classList.remove("open"));
-});
+
+/* Synthwave Hero Canvas */
+let resizeHeroCanvas = () => {};
 
 (function initHeroCanvas() {
   const heroCanvas = document.getElementById("hero-canvas");
@@ -232,77 +232,154 @@ navLinks?.querySelectorAll("a").forEach((a) => {
   }));
 
   function resize() {
-    w = heroCanvas.width = heroCanvas.offsetWidth || window.innerWidth;
-    h = heroCanvas.height = heroCanvas.offsetHeight || window.innerHeight;
+    const nextW = heroCanvas.offsetWidth;
+    const nextH = heroCanvas.offsetHeight;
+    if (!nextW || !nextH) return;
+    w = heroCanvas.width = nextW;
+    h = heroCanvas.height = nextH;
   }
+  resizeHeroCanvas = resize;
   resize();
   window.addEventListener("resize", resize);
 
   let offset = 0;
   function tick() {
-    offset = (offset + 0.65) % 36;
-    ctx.clearRect(0, 0, w, h);
+    if (w > 0 && h > 0 && heroCanvas.offsetParent !== null) {
+      offset = (offset + 0.65) % 36;
+      ctx.clearRect(0, 0, w, h);
 
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.62);
-    skyGrad.addColorStop(0, "#050510");
-    skyGrad.addColorStop(0.55, "#120929");
-    skyGrad.addColorStop(1, "#2b0a3d");
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, w, h * 0.62);
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.62);
+      skyGrad.addColorStop(0, "#050510");
+      skyGrad.addColorStop(0.55, "#120929");
+      skyGrad.addColorStop(1, "#2b0a3d");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, h * 0.62);
 
-    for (const s of stars) {
-      ctx.fillStyle = `rgba(238, 242, 255, ${s.a})`;
+      for (const s of stars) {
+        ctx.fillStyle = `rgba(238, 242, 255, ${s.a})`;
+        ctx.beginPath();
+        ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const sunY = h * 0.43;
+      const sunR = Math.min(w, h) * 0.14;
+      const sunGrad = ctx.createLinearGradient(0, sunY - sunR, 0, sunY + sunR);
+      sunGrad.addColorStop(0, "#ffe600");
+      sunGrad.addColorStop(0.55, "#ff007f");
+      sunGrad.addColorStop(1, "#7928ca");
+      ctx.save();
       ctx.beginPath();
-      ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
+      ctx.arc(w / 2, sunY, sunR, 0, Math.PI * 2);
+      ctx.fillStyle = sunGrad;
       ctx.fill();
-    }
 
-    const sunY = h * 0.43;
-    const sunR = Math.min(w, h) * 0.14;
-    const sunGrad = ctx.createLinearGradient(0, sunY - sunR, 0, sunY + sunR);
-    sunGrad.addColorStop(0, "#ffe600");
-    sunGrad.addColorStop(0.55, "#ff007f");
-    sunGrad.addColorStop(1, "#7928ca");
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(w / 2, sunY, sunR, 0, Math.PI * 2);
-    ctx.fillStyle = sunGrad;
-    ctx.fill();
+      ctx.fillStyle = "#16082e";
+      for (let i = 1; i <= 5; i++) {
+        const bandH = i * 2.2;
+        const bandY = sunY + sunR * (0.12 + i * 0.14);
+        ctx.fillRect(w / 2 - sunR, bandY, sunR * 2, bandH);
+      }
+      ctx.restore();
 
-    ctx.fillStyle = "#16082e";
-    for (let i = 1; i <= 5; i++) {
-      const bandH = i * 2.2;
-      const bandY = sunY + sunR * (0.12 + i * 0.14);
-      ctx.fillRect(w / 2 - sunR, bandY, sunR * 2, bandH);
-    }
-    ctx.restore();
+      const horizonY = h * 0.6;
+      ctx.fillStyle = "#060612";
+      ctx.fillRect(0, horizonY, w, h - horizonY);
 
-    const horizonY = h * 0.6;
-    ctx.fillStyle = "#060612";
-    ctx.fillRect(0, horizonY, w, h - horizonY);
+      ctx.strokeStyle = "rgba(0, 245, 255, 0.28)";
+      ctx.lineWidth = 1;
 
-    ctx.strokeStyle = "rgba(0, 245, 255, 0.28)";
-    ctx.lineWidth = 1;
+      for (let i = -14; i <= 14; i++) {
+        const topX = w / 2 + i * 32;
+        const botX = w / 2 + i * 150;
+        ctx.beginPath();
+        ctx.moveTo(topX, horizonY);
+        ctx.lineTo(botX, h);
+        ctx.stroke();
+      }
 
-    for (let i = -14; i <= 14; i++) {
-      const topX = w / 2 + i * 32;
-      const botX = w / 2 + i * 150;
-      ctx.beginPath();
-      ctx.moveTo(topX, horizonY);
-      ctx.lineTo(botX, h);
-      ctx.stroke();
-    }
-
-    for (let j = 0; j < 11; j++) {
-      const progress = ((j * 36 + offset) % (h - horizonY)) / (h - horizonY);
-      const y = horizonY + Math.pow(progress, 1.55) * (h - horizonY);
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-      ctx.stroke();
+      for (let j = 0; j < 11; j++) {
+        const progress = ((j * 36 + offset) % (h - horizonY)) / (h - horizonY);
+        const y = horizonY + Math.pow(progress, 1.55) * (h - horizonY);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
     }
 
     requestAnimationFrame(tick);
   }
   tick();
 })();
+
+/* Multipage Hash Router */
+const PAGE_TITLES = {
+  home: "NEON VICE 2099 — Official Desktop Download (Windows & Mac)",
+  features: "World & Features — NEON VICE 2099",
+  screenshots: "Official Screenshots — NEON VICE 2099",
+  changelog: `${SITE_CONFIG.version} Patch Notes — NEON VICE 2099`,
+  download: `Download ${SITE_CONFIG.version} — NEON VICE 2099`,
+  specs: "System Requirements — NEON VICE 2099"
+};
+
+const VALID_PAGES = Object.keys(PAGE_TITLES);
+const pageViews = document.querySelectorAll(".page-view");
+const navRouteLinks = document.querySelectorAll("a[data-nav]");
+
+function normalizePage(raw) {
+  const clean = (raw || "").replace(/^#/, "").toLowerCase();
+  if (!clean || clean === "top" || clean === "home") return "home";
+  return VALID_PAGES.includes(clean) ? clean : "home";
+}
+
+function showPage(pageName, updateHash = true) {
+  const page = normalizePage(pageName);
+
+  pageViews.forEach((view) => {
+    view.classList.toggle("active", view.dataset.page === page);
+  });
+
+  navRouteLinks.forEach((link) => {
+    link.classList.toggle("active-link", link.dataset.nav === page);
+  });
+
+  document.title = PAGE_TITLES[page];
+  navLinks?.classList.remove("open");
+  closeLightbox();
+
+  if (updateHash) {
+    const targetHash = `#${page}`;
+    if (window.location.hash !== targetHash) {
+      history.pushState(null, "", targetHash);
+    }
+  }
+
+  try {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  } catch (_) {
+    window.scrollTo(0, 0);
+  }
+
+  if (page === "home") {
+    requestAnimationFrame(() => resizeHeroCanvas());
+  }
+}
+
+document.addEventListener("click", (e) => {
+  const link = e.target.closest('a[href^="#"]');
+  if (!link) return;
+  const href = link.getAttribute("href");
+  if (!href || href === "#") return;
+  const key = href.slice(1).toLowerCase();
+  if (key === "top" || VALID_PAGES.includes(key)) {
+    e.preventDefault();
+    showPage(key, true);
+  }
+});
+
+window.addEventListener("hashchange", () => {
+  showPage(window.location.hash, false);
+});
+
+showPage(window.location.hash, false);
